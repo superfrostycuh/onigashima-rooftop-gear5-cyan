@@ -3009,10 +3009,15 @@
               });
 
               var kTorso = new THREE.Mesh(
-                new THREE.SphereGeometry(1, 18, 14),
+                new THREE.CylinderGeometry(
+                  1.12 * kaidoScale,
+                  0.84 * kaidoScale,
+                  2.45 * kaidoScale,
+                  12,
+                  1
+                ),
                 kaidoSkinMat
               );
-              kTorso.scale.set(1.16 * kaidoScale, 1.28 * kaidoScale, 0.72 * kaidoScale);
               kTorso.position.set(0, 1.85 * kaidoScale, 0);
               kTorso.castShadow = true;
               addAnimeOutline(kTorso, 1.05);
@@ -3037,47 +3042,80 @@
               group.add(kSash);
 
               var kHead = new THREE.Mesh(
-                new THREE.SphereGeometry(0.62 * kaidoScale, 20, 16),
+                new THREE.SphereGeometry(0.58 * kaidoScale, 18, 14),
                 kaidoSkinMat
               );
+              kHead.scale.set(1.08, 1.02, 0.94);
               kHead.position.set(0, 3.22 * kaidoScale, 0.08 * kaidoScale);
               kHead.castShadow = true;
               addAnimeOutline(kHead, 1.05);
               group.add(kHead);
               var kaidoHairMat = new THREE.MeshStandardMaterial({ color: 0x17151c, roughness: 0.9 });
+              var kaidoEyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
               var kaidoEyeMat = new THREE.MeshBasicMaterial({ color: 0x171018 });
-              var kHair = new THREE.Mesh(new THREE.SphereGeometry(0.67 * kaidoScale, 18, 12), kaidoHairMat);
-              kHair.scale.set(1.05, 0.58, 1.0);
-              kHair.position.set(0, 3.62 * kaidoScale, -0.03 * kaidoScale);
+              var kHair = new THREE.Mesh(
+                new THREE.BoxGeometry(1.42 * kaidoScale, 0.48 * kaidoScale, 1.12 * kaidoScale),
+                kaidoHairMat
+              );
+              kHair.position.set(0, 3.66 * kaidoScale, -0.08 * kaidoScale);
+              kHair.rotation.z = -0.06;
+              addAnimeOutline(kHair, 1.04);
               group.add(kHair);
-              var kBrow = new THREE.Mesh(new THREE.BoxGeometry(0.82 * kaidoScale, 0.14 * kaidoScale, 0.16 * kaidoScale), kaidoHairMat);
-              kBrow.position.set(0, 3.28 * kaidoScale, 0.54 * kaidoScale);
-              group.add(kBrow);
               for (var eyeIdx = -1; eyeIdx <= 1; eyeIdx += 2) {
-                var kEye = new THREE.Mesh(new THREE.SphereGeometry(0.075 * kaidoScale, 8, 8), kaidoEyeMat);
-                kEye.position.set(eyeIdx * 0.22 * kaidoScale, 3.18 * kaidoScale, 0.57 * kaidoScale);
+                var kEyeWhite = new THREE.Mesh(
+                  new THREE.SphereGeometry(0.105 * kaidoScale, 10, 8),
+                  kaidoEyeWhiteMat
+                );
+                kEyeWhite.position.set(eyeIdx * 0.22 * kaidoScale, 3.18 * kaidoScale, 0.57 * kaidoScale);
+                group.add(kEyeWhite);
+                var kEye = new THREE.Mesh(new THREE.SphereGeometry(0.055 * kaidoScale, 8, 6), kaidoEyeMat);
+                kEye.position.set(eyeIdx * 0.22 * kaidoScale, 3.18 * kaidoScale, 0.66 * kaidoScale);
                 group.add(kEye);
+                var kBrow = new THREE.Mesh(
+                  new THREE.BoxGeometry(0.36 * kaidoScale, 0.11 * kaidoScale, 0.12 * kaidoScale),
+                  kaidoHairMat
+                );
+                kBrow.position.set(eyeIdx * 0.22 * kaidoScale, 3.36 * kaidoScale, 0.56 * kaidoScale);
+                kBrow.rotation.z = eyeIdx * -0.18;
+                group.add(kBrow);
               }
-              var kMoustache = new THREE.Mesh(new THREE.SphereGeometry(0.23 * kaidoScale, 12, 8), kaidoHairMat);
-              kMoustache.scale.set(2.0, 0.42, 0.62);
-              kMoustache.position.set(0, 2.92 * kaidoScale, 0.57 * kaidoScale);
-              group.add(kMoustache);
+              var kNose = new THREE.Mesh(
+                new THREE.ConeGeometry(0.14 * kaidoScale, 0.25 * kaidoScale, 5),
+                kaidoSkinMat
+              );
+              kNose.position.set(0, 3.02 * kaidoScale, 0.59 * kaidoScale);
+              kNose.rotation.x = Math.PI / 2;
+              group.add(kNose);
+              var kMoustacheL = new THREE.Mesh(
+                new THREE.ConeGeometry(0.2 * kaidoScale, 0.86 * kaidoScale, 6),
+                kaidoHairMat
+              );
+              kMoustacheL.position.set(-0.3 * kaidoScale, 2.94 * kaidoScale, 0.59 * kaidoScale);
+              kMoustacheL.rotation.z = Math.PI / 2;
+              group.add(kMoustacheL);
+              var kMoustacheR = new THREE.Mesh(
+                new THREE.ConeGeometry(0.2 * kaidoScale, 0.86 * kaidoScale, 6),
+                kaidoHairMat
+              );
+              kMoustacheR.position.set(0.3 * kaidoScale, 2.94 * kaidoScale, 0.59 * kaidoScale);
+              kMoustacheR.rotation.z = -Math.PI / 2;
+              group.add(kMoustacheR);
 
               var kHornL = new THREE.Mesh(
-                new THREE.BoxGeometry(0.24 * kaidoScale, 1.35 * kaidoScale, 0.24 * kaidoScale),
+                new THREE.ConeGeometry(0.27 * kaidoScale, 1.75 * kaidoScale, 7),
                 kaidoHornMat
               );
-              kHornL.position.set(-0.78 * kaidoScale, 3.85 * kaidoScale, 0.18 * kaidoScale);
-              kHornL.rotation.z = 0.68;
+              kHornL.position.set(-0.8 * kaidoScale, 3.9 * kaidoScale, 0.16 * kaidoScale);
+              kHornL.rotation.z = 0.55;
               addAnimeOutline(kHornL, 1.08);
               group.add(kHornL);
 
               var kHornR = new THREE.Mesh(
-                new THREE.BoxGeometry(0.24 * kaidoScale, 1.35 * kaidoScale, 0.24 * kaidoScale),
+                new THREE.ConeGeometry(0.27 * kaidoScale, 1.75 * kaidoScale, 7),
                 kaidoHornMat
               );
-              kHornR.position.set(0.78 * kaidoScale, 3.85 * kaidoScale, 0.18 * kaidoScale);
-              kHornR.rotation.z = -0.68;
+              kHornR.position.set(0.8 * kaidoScale, 3.9 * kaidoScale, 0.16 * kaidoScale);
+              kHornR.rotation.z = -0.55;
               addAnimeOutline(kHornR, 1.08);
               group.add(kHornR);
 
@@ -3141,21 +3179,6 @@
               }
               group.add(kanaboGroup);
 
-              var kCloudMat = new THREE.MeshBasicMaterial({
-                color: 0xd0ebff,
-                transparent: true,
-                opacity: 0.55
-              });
-              for (var kcIdx = 0; kcIdx < 4; kcIdx++) {
-                var kcAng = (kcIdx / 4) * Math.PI * 2;
-                var kPuff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65 * kaidoScale, 1), kCloudMat);
-                kPuff.position.set(
-                  Math.cos(kcAng) * 1.9 * kaidoScale,
-                  (2.2 + (kcIdx % 2) * 0.9) * kaidoScale,
-                  Math.sin(kcAng) * 1.6 * kaidoScale
-                );
-                group.add(kPuff);
-              }
             } else if (isBrute) {
               var club = new THREE.Mesh(new THREE.BoxGeometry(0.28 * s, 1.65 * s, 0.28 * s), woodMat);
               club.position.set(0.78 * s, 2.15 * s, 0.85 * s);
