@@ -3594,7 +3594,7 @@
         var group = new THREE.Group();
         if (inRoom) {
           // ROOM M1: one large, vertical crescent slash directly in front of Law.
-          var slashGeo = new THREE.RingGeometry(4.35, 7.35, 72, 1, -Math.PI * 0.57, Math.PI * 1.14);
+          var slashGeo = new THREE.RingGeometry(4.35, 7.35, 72, 1, Math.PI * 0.16, Math.PI * 0.68);
           var slashMat = new THREE.MeshBasicMaterial({
             color: 0x42cfff,
             transparent: true,
@@ -3604,7 +3604,7 @@
           });
           var arc = new THREE.Mesh(slashGeo, slashMat);
           group.add(arc);
-          var innerGeo = new THREE.RingGeometry(4.05, 4.42, 72, 1, -Math.PI * 0.55, Math.PI * 1.10);
+          var innerGeo = new THREE.RingGeometry(4.05, 4.42, 72, 1, Math.PI * 0.18, Math.PI * 0.64);
           var inner = new THREE.Mesh(innerGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false }));
           group.add(inner);
           group.position.set(x, y + 1.0, z);
@@ -3614,8 +3614,8 @@
           state.effects.push({ x: x, y: y, z: z, maxRadius: 7.35, age: 0, duration: 0.34, mesh: group });
           return;
         }
-        var slashGeo = new THREE.RingGeometry(2.0, 2.24, 36, 1, -Math.PI * 0.34, Math.PI * 0.68);
-        slashGeo.rotateX(-Math.PI / 2);
+        var slashGeo = new THREE.RingGeometry(2.0, 2.24, 36, 1, Math.PI * 0.16, Math.PI * 0.68);
+        slashGeo.rotateX(Math.PI / 2);
         var slashMat = new THREE.MeshBasicMaterial({ color: 0xe9f5ff, transparent: true, opacity: 0.98, side: THREE.DoubleSide, depthWrite: false });
         var arc = new THREE.Mesh(slashGeo, slashMat);
         group.add(arc);
@@ -3678,20 +3678,21 @@
           damageEnemiesWithLawSlash(dir, dmg, reach, p.roomActive ? 7.3 : 2.65, p.roomActive ? 16 : 11);
         } else {
           var rightSide = p.comboStep % 2 === 0;
+          var m1Stretch = 3.0;
           if (p.awakened) {
-            p.stretchRightArm = rightSide ? 2.4 : 1.0;
-            p.stretchLeftArm = rightSide ? 1.0 : 2.4;
+            p.stretchRightArm = rightSide ? m1Stretch : 1.0;
+            p.stretchLeftArm = rightSide ? 1.0 : m1Stretch;
             p.inflateRightArm = rightSide ? 2.2 : 1.0;
             p.inflateLeftArm = rightSide ? 1.0 : 2.2;
             p.inflateTorso = 1.28;
           } else {
-            p.stretchRightArm = rightSide ? 2.15 : 1.0;
-            p.stretchLeftArm = rightSide ? 1.0 : 2.15;
+            p.stretchRightArm = rightSide ? m1Stretch : 1.0;
+            p.stretchLeftArm = rightSide ? 1.0 : m1Stretch;
             p.inflateRightArm = rightSide ? 1.45 : 1.0;
             p.inflateLeftArm = rightSide ? 1.0 : 1.45;
           }
           var wbDmg = p.awakened ? 78 : 46;
-          var wbSpeed = p.awakened ? 62 : 52;
+          var wbSpeed = p.awakened ? 78 : 68;
           var sideOff = rightSide ? 0.55 : -0.55;
           var spawnX = p.x + dir.x * 2.2 - dir.z * sideOff;
           var spawnY = p.y + 1.45;
@@ -3724,6 +3725,22 @@
             var trailB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.9), wOuterMat);
             trailB.position.set(-0.45, -0.12, -0.3);
             wbGrp.add(bulletCore, windRing, trailA, trailB);
+            if (p.char === "luffy" && state3D.luffyRig) {
+              bulletCore.visible = false;
+              var punchArm = new THREE.Mesh(
+                new THREE.BoxGeometry(0.58, 0.58, 3.0),
+                p.awakened ? state3D.luffyRig.mats.g5WhiteMat : state3D.luffyRig.mats.skinMat
+              );
+              punchArm.position.z = 0.75;
+              addAnimeOutline(punchArm, 1.08);
+              var punchFist = new THREE.Mesh(
+                new THREE.BoxGeometry(0.82, 0.72, 0.86),
+                p.awakened ? state3D.luffyRig.mats.g5WhiteMat : state3D.luffyRig.mats.skinMat
+              );
+              punchFist.position.z = 2.5;
+              addAnimeOutline(punchFist, 1.08);
+              wbGrp.add(punchArm, punchFist);
+            }
             wbGrp.position.set(spawnX, spawnY, spawnZ);
             wbGrp.rotation.y = Math.atan2(dir.x, dir.z);
             state3D.scene.add(wbGrp);
@@ -3741,7 +3758,7 @@
             vz: dir.z * wbSpeed,
             radius: p.awakened ? 2.2 : 1.7,
             dmg: wbDmg,
-            knockback: p.awakened ? 28 : 22,
+            knockback: p.awakened ? 34 : 26,
             age: 0,
             maxAge: 0.45,
             mesh: wbMesh
@@ -6146,7 +6163,7 @@
                   fr.giantHakiGroup.children[fr.giantHakiGroup.children.length - 1].visible = !!p.redRocActive;
                 }
                 var elPulse = 1 - Math.min(1, p.elephantTimer / 0.62);
-                var fistScale = (p.redRocActive ? 4.8 : p.awakened ? 6.8 : 2.15) * (0.92 + Math.sin(elPulse * Math.PI) * 0.35);
+                var fistScale = (p.redRocActive ? 4.8 : p.awakened ? 8.5 : 2.15) * (0.92 + Math.sin(elPulse * Math.PI) * 0.35);
                 fr.giantHakiGroup.scale.set(
                   fistScale / rInflate,
                   fistScale / rStretch,
