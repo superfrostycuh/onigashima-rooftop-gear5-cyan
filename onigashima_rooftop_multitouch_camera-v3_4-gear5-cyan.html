@@ -2940,22 +2940,28 @@
         var kurouzuVortex = new THREE.Group();
         kurouzuVortex.position.set(0.82, 2.38, 1.35);
         var kurouzuSwirlMat = new THREE.MeshBasicMaterial({
-          color: 0x0b090f,
+          color: 0x050408,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.92,
           depthWrite: false
         });
         var kurouzuFlameMat = new THREE.MeshBasicMaterial({
-          color: 0x020203,
+          color: 0x010102,
           transparent: true,
-          opacity: 0.94,
+          opacity: 0.98,
+          depthWrite: false
+        });
+        var kurouzuFlameEdgeMat = new THREE.MeshBasicMaterial({
+          color: 0x28222e,
+          transparent: true,
+          opacity: 0.48,
           depthWrite: false
         });
         for (var swirlIndex = 0; swirlIndex < 4; swirlIndex++) {
           var swirlPoints = [];
           for (var swirlStep = 0; swirlStep <= 24; swirlStep++) {
             var swirlT = swirlStep / 24;
-            var swirlRadius = 5.2 * (1 - swirlT) + 0.04;
+            var swirlRadius = 7.2 * (1 - swirlT) + 0.04;
             var swirlAngle = swirlT * Math.PI * 4 + (swirlIndex / 4) * Math.PI * 2;
             swirlPoints.push(
               new THREE.Vector3(
@@ -2967,20 +2973,26 @@
           }
           var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
           kurouzuVortex.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.065, 5, false), kurouzuSwirlMat)
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.08, 5, false), kurouzuSwirlMat)
           );
-          [0.35, 0.68].forEach(function (flameT) {
-            var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 5), kurouzuFlameMat);
+          [0.18, 0.42, 0.66, 0.9].forEach(function (flameT) {
+            var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.72, 5), kurouzuFlameMat);
             flowFlame.position.copy(swirlPath.getPoint(flameT));
             flowFlame.quaternion.setFromUnitVectors(
               new THREE.Vector3(0, 1, 0),
               swirlPath.getTangent(flameT).normalize()
             );
+            flowFlame.userData.kurouzuFlame = true;
+            flowFlame.userData.flickerPhase = swirlIndex * 1.7 + flameT * 8;
             kurouzuVortex.add(flowFlame);
+            var flameEdge = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.46, 5), kurouzuFlameEdgeMat);
+            flameEdge.position.copy(flowFlame.position);
+            flameEdge.quaternion.copy(flowFlame.quaternion);
+            kurouzuVortex.add(flameEdge);
           });
         }
         var kurouzuWindRing = new THREE.Mesh(
-          new THREE.TorusGeometry(5.2, 0.045, 5, 48),
+          new THREE.TorusGeometry(7.2, 0.045, 5, 48),
           new THREE.MeshBasicMaterial({
             color: 0x211d27,
             transparent: true,
@@ -4141,16 +4153,17 @@
 
         p.kurouzuTimer = Math.max(0, p.kurouzuTimer - dt);
         p.kurouzuDamageAccum += dt;
-        if (p.kurouzuDamageAccum < 0.4) return;
-        p.kurouzuDamageAccum -= 0.4;
+        if (p.kurouzuDamageAccum < 0.5) return;
+        p.kurouzuDamageAccum -= 0.5;
 
         var hitCount = 0;
         for (var i = state.enemies.length - 1; i >= 0; i--) {
           var enemy = state.enemies[i];
           if (!isEnemyInKurouzuCone(enemy, p)) continue;
 
-          enemy.hp -= 8;
+          enemy.hp -= 4;
           enemy.hitFlash = 0.14;
+          enemy.stunTimer = Math.max(enemy.stunTimer || 0, 0.55);
           hitCount++;
           spawnEffect(enemy.x, 0.28, enemy.z, 0x15121a, enemy.radius * 1.8, 0.24);
           if (enemy.hp <= 0) {
@@ -6341,13 +6354,18 @@
           var dirZ = dz / dist;
 
           if (e.isBoss) { e.stunTimer = 0; e.gatlingLocked = false; }
-          var isStunned = !!e.radioKnifeLifted || (e.counterShockStunTimer > 0) || (!e.isBoss && ((e.stunTimer > 0) || (e.gatlingLocked && p.gatlingTimer > 0)));
           var isKurouzuPulled =
             p.char === "nightwake" &&
             p.nightwakeQMode === "Dark" &&
             p.kurouzuTimer > 0 &&
             !e.radioKnifeLifted &&
             isEnemyInKurouzuCone(e, p);
+          if (isKurouzuPulled) e.stunTimer = Math.max(e.stunTimer || 0, 0.15);
+          var isStunned =
+            !!e.radioKnifeLifted ||
+            (e.counterShockStunTimer > 0) ||
+            isKurouzuPulled ||
+            (!e.isBoss && ((e.stunTimer > 0) || (e.gatlingLocked && p.gatlingTimer > 0)));
           if (e.gatlingLocked && p.gatlingTimer > 0) {
             e.vx *= 0.25;
             e.vz *= 0.25;
@@ -6357,10 +6375,10 @@
           var pullDz = p.z + p.kurouzuDirZ * 1.35 - e.z;
           var pullDist = Math.hypot(pullDx, pullDz) || 0.001;
           var desiredVx = isKurouzuPulled
-            ? (pullDist > pullStopDistance ? (pullDx / pullDist) * 4.8 : 0)
+            ? (pullDist > pullStopDistance ? (pullDx / pullDist) * 3.2 : 0)
             : (!isStunned && dist > e.radius + 1.4 ? dirX * e.speed : 0);
           var desiredVz = isKurouzuPulled
-            ? (pullDist > pullStopDistance ? (pullDz / pullDist) * 4.8 : 0)
+            ? (pullDist > pullStopDistance ? (pullDz / pullDist) * 3.2 : 0)
             : (!isStunned && dist > e.radius + 1.4 ? dirZ * e.speed : 0);
           e.vx += (desiredVx - e.vx) * Math.min(1, 7 * dt);
           e.vz += (desiredVz - e.vz) * Math.min(1, 7 * dt);
@@ -6863,6 +6881,14 @@
             nr.kurouzuVortex.rotation.z = state.clockTime * 2.2;
             nr.kurouzuVortex.scale.setScalar(0.96 + Math.sin(state.clockTime * 6) * 0.04);
             nr.kurouzuWindRing.rotation.z = -state.clockTime * 3.2;
+            for (var flameIndex = 0; flameIndex < nr.kurouzuVortex.children.length; flameIndex++) {
+              var vortexPart = nr.kurouzuVortex.children[flameIndex];
+              if (vortexPart.userData.kurouzuFlame) {
+                var flameFlicker =
+                  0.7 + Math.abs(Math.sin(state.clockTime * 15 + vortexPart.userData.flickerPhase)) * 0.7;
+                vortexPart.scale.set(1, flameFlicker, 1);
+              }
+            }
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
               var smokePuff = nr.darkSmoke.children[smokeIndex];
               var smokePhase = (state.clockTime * 0.52 + smokeIndex / nr.darkSmoke.children.length) % 1;
