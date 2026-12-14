@@ -1027,7 +1027,7 @@
           <div class="char-name-plate">Blackbeard</div>
           <div class="bounty-amount">&#8383; 3,996,000,000</div>
           <div class="moveset-list">
-            <strong>M1:</strong> Basic strike &bull; <strong>Dash:</strong> Standard dash &bull; <strong>Specials:</strong> Not added yet
+            <strong>M1:</strong> Basic strike &bull; <strong>Dash:</strong> Standard dash &bull; <strong>1:</strong> Kurouzu (Dark) &bull; <strong>Q:</strong> Dark / Quake
           </div>
         </div>
 
@@ -2945,6 +2945,12 @@
           opacity: 0.92,
           depthWrite: false
         });
+        var kurouzuSwirlEdgeMat = new THREE.MeshBasicMaterial({
+          color: 0x302a37,
+          transparent: true,
+          opacity: 0.48,
+          depthWrite: false
+        });
         var kurouzuFlameMat = new THREE.MeshBasicMaterial({
           color: 0x010102,
           transparent: true,
@@ -2973,7 +2979,10 @@
           }
           var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
           kurouzuVortex.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.08, 5, false), kurouzuSwirlMat)
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.14, 5, false), kurouzuSwirlEdgeMat)
+          );
+          kurouzuVortex.add(
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.07, 5, false), kurouzuSwirlMat)
           );
           [0.18, 0.42, 0.66, 0.9].forEach(function (flameT) {
             var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.72, 5), kurouzuFlameMat);
@@ -6375,13 +6384,20 @@
           var pullDz = p.z + p.kurouzuDirZ * 1.35 - e.z;
           var pullDist = Math.hypot(pullDx, pullDz) || 0.001;
           var desiredVx = isKurouzuPulled
-            ? (pullDist > pullStopDistance ? (pullDx / pullDist) * 3.2 : 0)
+            ? (pullDist > pullStopDistance ? (pullDx / pullDist) * 2.6 : 0)
             : (!isStunned && dist > e.radius + 1.4 ? dirX * e.speed : 0);
           var desiredVz = isKurouzuPulled
-            ? (pullDist > pullStopDistance ? (pullDz / pullDist) * 3.2 : 0)
+            ? (pullDist > pullStopDistance ? (pullDz / pullDist) * 2.6 : 0)
             : (!isStunned && dist > e.radius + 1.4 ? dirZ * e.speed : 0);
           e.vx += (desiredVx - e.vx) * Math.min(1, 7 * dt);
           e.vz += (desiredVz - e.vz) * Math.min(1, 7 * dt);
+          if (isKurouzuPulled) {
+            var pullSpeed = Math.hypot(e.vx, e.vz);
+            if (pullSpeed > 2.6) {
+              e.vx *= 2.6 / pullSpeed;
+              e.vz *= 2.6 / pullSpeed;
+            }
+          }
 
           e.x += e.vx * dt;
           e.z += e.vz * dt;
