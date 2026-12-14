@@ -2777,6 +2777,18 @@
         hair.position.set(0, 0.42, -0.04);
         addAnimeOutline(hair, 1.03);
         headGroup.add(hair);
+        var rearAfro = new THREE.Mesh(new THREE.SphereGeometry(0.54, 8, 6), hairMat);
+        rearAfro.scale.set(1.12, 0.88, 0.9);
+        rearAfro.position.set(0, 0.04, -0.55);
+        rearAfro.castShadow = true;
+        addAnimeOutline(rearAfro, 1.03);
+        headGroup.add(rearAfro);
+        [-1, 1].forEach(function (side) {
+          var afroCurl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 7, 5), hairMat);
+          afroCurl.scale.set(0.9, 1, 0.8);
+          afroCurl.position.set(side * 0.48, 0.02, -0.49);
+          headGroup.add(afroCurl);
+        });
         var sideLockL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, 0.24), hairMat);
         sideLockL.position.set(-0.43, 0.12, 0.26);
         headGroup.add(sideLockL);
