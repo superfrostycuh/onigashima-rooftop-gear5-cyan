@@ -2939,30 +2939,19 @@
 
         var kurouzuVortex = new THREE.Group();
         kurouzuVortex.position.set(0.82, 2.38, 1.35);
-        var kurouzuSwirlMat = new THREE.MeshBasicMaterial({
+        var kurouzuSmokeOuterMat = new THREE.MeshBasicMaterial({
+          color: 0x211d27,
+          transparent: true,
+          opacity: 0.3,
+          depthWrite: false
+        });
+        var kurouzuSmokeCoreMat = new THREE.MeshBasicMaterial({
           color: 0x050408,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.52,
           depthWrite: false
         });
-        var kurouzuSwirlEdgeMat = new THREE.MeshBasicMaterial({
-          color: 0x302a37,
-          transparent: true,
-          opacity: 0.48,
-          depthWrite: false
-        });
-        var kurouzuFlameMat = new THREE.MeshBasicMaterial({
-          color: 0x010102,
-          transparent: true,
-          opacity: 0.98,
-          depthWrite: false
-        });
-        var kurouzuFlameEdgeMat = new THREE.MeshBasicMaterial({
-          color: 0x28222e,
-          transparent: true,
-          opacity: 0.48,
-          depthWrite: false
-        });
+        var kurouzuSmokeGeometry = new THREE.SphereGeometry(0.58, 9, 7);
         var kurouzuStrands = [];
         for (var swirlIndex = 0; swirlIndex < 4; swirlIndex++) {
           var swirlStrand = new THREE.Group();
@@ -2980,41 +2969,27 @@
             );
           }
           var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
-          swirlStrand.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.22, 5, false), kurouzuSwirlEdgeMat)
-          );
-          swirlStrand.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.11, 5, false), kurouzuSwirlMat)
-          );
-          [0.18, 0.42, 0.66, 0.9].forEach(function (flameT) {
-            var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.27, 1.0, 5), kurouzuFlameMat);
-            flowFlame.position.copy(swirlPath.getPoint(flameT));
-            flowFlame.quaternion.setFromUnitVectors(
-              new THREE.Vector3(0, 1, 0),
-              swirlPath.getTangent(flameT).normalize()
-            );
-            flowFlame.userData.kurouzuFlame = true;
-            flowFlame.userData.flickerPhase = swirlIndex * 1.7 + flameT * 8;
-            swirlStrand.add(flowFlame);
-            var flameEdge = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.65, 5), kurouzuFlameEdgeMat);
-            flameEdge.position.copy(flowFlame.position);
-            flameEdge.quaternion.copy(flowFlame.quaternion);
-            swirlStrand.add(flameEdge);
-          });
+          var smokePuffs = [];
+          for (var puffIndex = 0; puffIndex < 10; puffIndex++) {
+            var smokePuff = new THREE.Group();
+            var smokeOuter = new THREE.Mesh(kurouzuSmokeGeometry, kurouzuSmokeOuterMat);
+            smokeOuter.scale.set(1.3, 0.95, 1.3);
+            var smokeCore = new THREE.Mesh(kurouzuSmokeGeometry, kurouzuSmokeCoreMat);
+            smokeCore.scale.set(0.95, 0.72, 0.95);
+            smokePuff.add(smokeOuter, smokeCore);
+            smokePuff.userData.flowOffset = puffIndex / 10;
+            smokePuff.userData.driftPhase = swirlIndex * 1.7 + puffIndex * 0.83;
+            swirlStrand.add(smokePuff);
+            smokePuffs.push(smokePuff);
+          }
           kurouzuVortex.add(swirlStrand);
-          kurouzuStrands.push({ group: swirlStrand, phase: swirlIndex * 1.7 });
+          kurouzuStrands.push({
+            group: swirlStrand,
+            path: swirlPath,
+            puffs: smokePuffs,
+            phase: swirlIndex * 1.7
+          });
         }
-        var kurouzuWindRing = new THREE.Mesh(
-          new THREE.TorusGeometry(8.5, 0.075, 5, 48),
-          new THREE.MeshBasicMaterial({
-            color: 0x211d27,
-            transparent: true,
-            opacity: 0.6,
-            depthWrite: false
-          })
-        );
-        kurouzuWindRing.position.z = 8.5;
-        kurouzuVortex.add(kurouzuWindRing);
         kurouzuVortex.visible = false;
         root.add(kurouzuVortex);
 
@@ -3066,7 +3041,6 @@
           quakeOrb: quakeOrb,
           kurouzuVortex: kurouzuVortex,
           kurouzuStrands: kurouzuStrands,
-          kurouzuWindRing: kurouzuWindRing,
           leftLeg: leftLeg,
           rightLeg: rightLeg
         };
@@ -6901,7 +6875,6 @@
             nr.kurouzuVortex.visible = kurouzuActive;
             nr.kurouzuVortex.rotation.z = state.clockTime * 0.8;
             nr.kurouzuVortex.scale.setScalar(0.96 + Math.sin(state.clockTime * 6) * 0.04);
-            nr.kurouzuWindRing.rotation.z = -state.clockTime * 3.2;
             for (var strandIndex = 0; strandIndex < nr.kurouzuStrands.length; strandIndex++) {
               var strand = nr.kurouzuStrands[strandIndex];
               var strandMotion = state.clockTime * (1.15 + strandIndex * 0.14) + strand.phase;
@@ -6920,13 +6893,25 @@
                 1 + Math.cos(strandMotion * 1.1) * 0.12,
                 1 + Math.sin(strandMotion * 0.7) * 0.08
               );
-              for (var flameIndex = 0; flameIndex < strand.group.children.length; flameIndex++) {
-                var vortexPart = strand.group.children[flameIndex];
-                if (vortexPart.userData.kurouzuFlame) {
-                  var flameFlicker =
-                    0.65 + Math.abs(Math.sin(state.clockTime * 15 + vortexPart.userData.flickerPhase)) * 0.9;
-                  vortexPart.scale.set(1, flameFlicker, 1);
-                }
+              for (var puffIndex = 0; puffIndex < strand.puffs.length; puffIndex++) {
+                var vortexPuff = strand.puffs[puffIndex];
+                var smokeFlow = (state.clockTime * 0.32 + vortexPuff.userData.flowOffset) % 1;
+                var smokeDrift = state.clockTime * 2.2 + vortexPuff.userData.driftPhase;
+                strand.path.getPoint(smokeFlow, vortexPuff.position);
+                vortexPuff.position.x += Math.sin(smokeDrift) * 0.32;
+                vortexPuff.position.y += Math.cos(smokeDrift * 0.8) * 0.24;
+                vortexPuff.position.z += Math.sin(smokeDrift * 0.65) * 0.22;
+                vortexPuff.rotation.set(
+                  Math.sin(smokeDrift * 0.7) * 0.45,
+                  smokeDrift * 0.5,
+                  Math.cos(smokeDrift * 0.9) * 0.4
+                );
+                var billow = 0.78 + Math.sin(smokeFlow * Math.PI) * 0.82;
+                vortexPuff.scale.set(
+                  billow * (1 + Math.sin(smokeDrift) * 0.16),
+                  billow * (0.82 + Math.cos(smokeDrift * 0.8) * 0.12),
+                  billow * (1 + Math.sin(smokeDrift * 0.7) * 0.16)
+                );
               }
             }
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
