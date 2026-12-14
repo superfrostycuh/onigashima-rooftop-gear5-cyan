@@ -1347,6 +1347,9 @@
           partyKickTimer: 0,
           attackType: "",
           comboStep: 0,
+          m1PunchTimer: 0,
+          m1PunchDuration: 0.28,
+          m1PunchRight: true,
           invulnTimer: 0,
           roomActive: false,
           roomTimer: 0,
@@ -3678,16 +3681,20 @@
           damageEnemiesWithLawSlash(dir, dmg, reach, p.roomActive ? 7.3 : 2.65, p.roomActive ? 16 : 11);
         } else {
           var rightSide = p.comboStep % 2 === 0;
-          var m1Stretch = 3.0;
+          if (p.char === "luffy") {
+            p.m1PunchDuration = p.awakened ? 0.2 : 0.28;
+            p.m1PunchTimer = p.m1PunchDuration;
+            p.m1PunchRight = rightSide;
+          }
           if (p.awakened) {
-            p.stretchRightArm = rightSide ? m1Stretch : 1.0;
-            p.stretchLeftArm = rightSide ? 1.0 : m1Stretch;
+            p.stretchRightArm = 1.0;
+            p.stretchLeftArm = 1.0;
             p.inflateRightArm = rightSide ? 2.2 : 1.0;
             p.inflateLeftArm = rightSide ? 1.0 : 2.2;
             p.inflateTorso = 1.28;
           } else {
-            p.stretchRightArm = rightSide ? m1Stretch : 1.0;
-            p.stretchLeftArm = rightSide ? 1.0 : m1Stretch;
+            p.stretchRightArm = 1.0;
+            p.stretchLeftArm = 1.0;
             p.inflateRightArm = rightSide ? 1.45 : 1.0;
             p.inflateLeftArm = rightSide ? 1.0 : 1.45;
           }
@@ -3725,22 +3732,6 @@
             var trailB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.9), wOuterMat);
             trailB.position.set(-0.45, -0.12, -0.3);
             wbGrp.add(bulletCore, windRing, trailA, trailB);
-            if (p.char === "luffy" && state3D.luffyRig) {
-              bulletCore.visible = false;
-              var punchArm = new THREE.Mesh(
-                new THREE.BoxGeometry(0.58, 0.58, 3.0),
-                p.awakened ? state3D.luffyRig.mats.g5WhiteMat : state3D.luffyRig.mats.skinMat
-              );
-              punchArm.position.z = 0.75;
-              addAnimeOutline(punchArm, 1.08);
-              var punchFist = new THREE.Mesh(
-                new THREE.BoxGeometry(0.82, 0.72, 0.86),
-                p.awakened ? state3D.luffyRig.mats.g5WhiteMat : state3D.luffyRig.mats.skinMat
-              );
-              punchFist.position.z = 2.5;
-              addAnimeOutline(punchFist, 1.08);
-              wbGrp.add(punchArm, punchFist);
-            }
             wbGrp.position.set(spawnX, spawnY, spawnZ);
             wbGrp.rotation.y = Math.atan2(dir.x, dir.z);
             state3D.scene.add(wbGrp);
@@ -4612,6 +4603,9 @@
         p.radioKnifeActive = false;
         p.radioKnifeTimer = 0;
         p.radioKnifeTargets = [];
+        p.m1PunchTimer = 0;
+        p.m1PunchDuration = 0.28;
+        p.m1PunchRight = true;
         p.tactStage = "idle";
         p.tactElapsed = 0;
         p.stretchRightArm = 1;
@@ -5162,6 +5156,7 @@
         if (p.cd.dash > 0) p.cd.dash = Math.max(0, p.cd.dash - dt);
 
         if (p.attackAnimTimer > 0) p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
+        if (p.m1PunchTimer > 0) p.m1PunchTimer = Math.max(0, p.m1PunchTimer - dt);
         if (p.partyKickTimer > 0) p.partyKickTimer = Math.max(0, p.partyKickTimer - dt);
         if (p.kingsWillTimer > 0) {
           p.kingsWillTimer = Math.max(0, p.kingsWillTimer - dt);
@@ -6141,6 +6136,17 @@
                 fr.leftArm.position.set(-0.88, 2.45, 0.35 * snapEase);
                 fr.torsoGroup.rotation.y = -0.52 * (1 - snapEase) + 0.38 * snapEase;
               }
+            } else if (p.m1PunchTimer > 0) {
+              var punchProgress = 1 - p.m1PunchTimer / p.m1PunchDuration;
+              var punchStretch = 1 + 2.0 * Math.sin(Math.PI * punchProgress);
+              if (p.m1PunchRight) {
+                rArmPitch = -Math.PI * 0.5;
+                rStretch = punchStretch;
+              } else {
+                lArmPitch = -Math.PI * 0.5;
+                lStretch = punchStretch;
+              }
+              fr.torsoGroup.rotation.y = p.m1PunchRight ? 0.12 : -0.12;
             } else {
               fr.torsoGroup.rotation.y = 0;
             }
