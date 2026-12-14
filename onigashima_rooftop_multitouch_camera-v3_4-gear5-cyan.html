@@ -969,7 +969,7 @@
           <div class="char-name-plate">Trafalgar Law</div>
           <div class="bounty-amount">&#8383; 3,000,000,000</div>
           <div class="moveset-list">
-            <strong>M1:</strong> Kikoku Combo Slash &bull; <strong>Dash:</strong> Step-Blink &bull; <strong>1:</strong> ROOM &bull; <strong>2:</strong> Shambles &bull; <strong>3:</strong> Counter Shock outside ROOM<br/>
+            <strong>M1:</strong> Kikoku Combo Slash &bull; <strong>Dash:</strong> Step-Blink &bull; <strong>1:</strong> ROOM &bull; <strong>2:</strong> Shambles &bull; <strong>3:</strong> Gamma Knife in ROOM / Counter Shock outside<br/>
             <strong>Q (2-Stage Tact):</strong> Lift rocks (&ge;2.0s) &rarr; press <strong>Q</strong> again to Slam!<br/>
             <strong>X &rarr; 1/2/3:</strong> Awakening (<em>K-Room</em>: Shock Wille, Puncture Wille, Gamma Knife)
           </div>
@@ -1354,6 +1354,16 @@
           roomX: 0,
           roomZ: 0,
           roomRadius: 36,
+          gammaKnifeTimer: 0,
+          gammaKnifeDuration: 0.3,
+          gammaKnifeDirX: 0,
+          gammaKnifeDirZ: 1,
+          gammaKnifeStartX: 0,
+          gammaKnifeStartZ: 0,
+          gammaKnifeDistance: 0,
+          gammaKnifeDistanceRemaining: 0,
+          gammaKnifeTrailAccum: 0,
+          gammaKnifeHitSet: {},
           tactStage: "idle",
           tactElapsed: 0,
           tactMinDuration: 2.0,
@@ -1490,7 +1500,7 @@
           dom.lblS1.textContent = p.awakened ? "Shock Wille" : "ROOM";
           dom.lblS2.textContent = p.awakened ? "Puncture Wille" : "Shambles";
           var lawInsideRoomForLabel = p.roomActive && Math.hypot(p.x - p.roomX, p.z - p.roomZ) <= p.roomRadius;
-          dom.lblS3.textContent = p.awakened ? "Gamma Knife" : lawInsideRoomForLabel ? "Unavailable in ROOM" : "Counter Shock";
+          dom.lblS3.textContent = p.awakened ? "Gamma Knife" : lawInsideRoomForLabel ? "Gamma Knife" : "Counter Shock";
           dom.lblQ.textContent =
             p.tactStage === "lifting"
               ? "Tact (" + Math.min(2.0, p.tactElapsed).toFixed(1) + "s)"
@@ -1502,7 +1512,7 @@
           dom.tLblM1.textContent = "SLASH";
           dom.tLbl1.textContent = p.awakened ? "SHOCK" : "ROOM";
           dom.tLbl2.textContent = p.awakened ? "PUNCTURE" : "SHAMBLE";
-          dom.tLbl3.textContent = p.awakened ? "GAMMA" : lawInsideRoomForLabel ? "ROOM" : "COUNTER";
+          dom.tLbl3.textContent = p.awakened ? "GAMMA" : lawInsideRoomForLabel ? "GAMMA" : "COUNTER";
           dom.tLblQ.textContent = p.grounded && lawInsideRoomForLabel ? (p.radioKnifeActive ? "R-KNIFE SLAM" : "R-KNIFE") : p.tactStage === "ready" ? "SLAM!" : "TACT";
           dom.tLblAw.textContent = "AWAKEN";
         } else if (p.char === "sanji") {
@@ -1690,6 +1700,36 @@
         });
         lMesh.position.y = -0.5;
         leftArm.add(lMesh);
+        var gammaKnifeSpear = new THREE.Group();
+        gammaKnifeSpear.position.set(0, -1.02, 0.16);
+        var gammaSpearShaftMat = new THREE.MeshBasicMaterial({
+          color: 0x8ce99a,
+          transparent: true,
+          opacity: 0.96
+        });
+        var gammaSpearTipMat = new THREE.MeshBasicMaterial({ color: 0xb2f2bb });
+        var gammaSpearShaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.055, 0.085, 2.25, 8),
+          gammaSpearShaftMat
+        );
+        gammaSpearShaft.position.y = -0.48;
+        var gammaSpearTip = new THREE.Mesh(
+          new THREE.ConeGeometry(0.19, 0.62, 6),
+          gammaSpearTipMat
+        );
+        gammaSpearTip.position.y = -1.88;
+        var gammaSpearGlow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.11, 0.11, 1.65, 6),
+          new THREE.MeshBasicMaterial({
+            color: 0xd3f9d8,
+            transparent: true,
+            opacity: 0.62
+          })
+        );
+        gammaSpearGlow.position.y = -0.53;
+        gammaKnifeSpear.add(gammaSpearShaft, gammaSpearTip, gammaSpearGlow);
+        gammaKnifeSpear.visible = false;
+        leftArm.add(gammaKnifeSpear);
         root.add(leftArm);
 
         var leftLeg = new THREE.Group();
@@ -1727,7 +1767,8 @@
           leftArm: leftArm,
           leftLeg: leftLeg,
           rightLeg: rightLeg,
-          swordGroup: swordGroup
+          swordGroup: swordGroup,
+          gammaKnifeSpear: gammaKnifeSpear
         };
       }
 
@@ -3292,6 +3333,42 @@
         });
       }
 
+      function spawnGammaKnifeStreak(x, y, z, yaw) {
+        if (!state.threeReady || !state3D.scene) return;
+        var group = new THREE.Group();
+        var streaks = [
+          { x: 0, y: 0, z: 0, length: 3.2, width: 0.11, color: 0xb2f2bb },
+          { x: -0.22, y: 0.16, z: -0.12, length: 2.35, width: 0.07, color: 0x8ce99a },
+          { x: 0.24, y: -0.12, z: 0.18, length: 2.0, width: 0.065, color: 0x63e6be }
+        ];
+        for (var i = 0; i < streaks.length; i++) {
+          var streak = streaks[i];
+          var mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(streak.width, streak.width, streak.length),
+            new THREE.MeshBasicMaterial({
+              color: streak.color,
+              transparent: true,
+              opacity: 0.95
+            })
+          );
+          mesh.position.set(streak.x, streak.y, streak.z);
+          group.add(mesh);
+        }
+        group.position.set(x, y, z);
+        group.rotation.y = yaw;
+        state3D.scene.add(group);
+        state.effects.push({
+          x: x,
+          y: y,
+          z: z,
+          maxRadius: 1,
+          age: 0,
+          duration: 0.2,
+          isGammaStreak: true,
+          mesh: group
+        });
+      }
+
       function spawnGroundSlamImpact(x, z, strength, colorHex) {
         var tint = colorHex || 0x9b4dff;
         spawnEffect(x, 0.16, z, tint, 5.8, 0.48);
@@ -3516,6 +3593,7 @@
       function performSkill1() {
         var p = state.player;
         if (p.cd.s1 > 0 || !state.inMatch || state.paused || state.ended) return;
+        if (p.char === "law" && p.gammaKnifeTimer > 0) return;
         var dir = getAimDirection();
 
         if (p.char === "law") {
@@ -3785,6 +3863,7 @@
       function performSkill3() {
         var p = state.player;
         if (p.cd.s3 > 0 || !state.inMatch || state.paused || state.ended) return;
+        if (p.char === "law" && p.gammaKnifeTimer > 0) return;
         var dir = getAimDirection();
 
         if (p.char === "law") {
@@ -3805,34 +3884,70 @@
           } else {
             var lawInsideRoom = p.roomActive && Math.hypot(p.x - p.roomX, p.z - p.roomZ) <= p.roomRadius;
             if (lawInsideRoom) {
-              showBanner("COUNTER SHOCK ONLY OUTSIDE ROOM", 0.9);
-              return;
-            }
-            if (p.energy < 15) {
-              showBanner("NEED 15 ENERGY", 0.9);
-              return;
-            }
-            p.energy -= 15;
-            p.cd.s3 = 4.0;
-            p.attackAnimTimer = 0.22;
-            SoundFX.shambles();
-            // A one-second EMP flash erupts from Law with a wide 16-unit shockwave.
-            spawnEffect(p.x, 0.18, p.z, 0x00eaff, 16.0, 1.0);
-            spawnEffect(p.x, 0.22, p.z, 0xffee00, 13.5, 0.92);
-            spawnCounterShockLightning(p.x, p.y, p.z);
-            var shocked = 0;
-            for (var csI = 0; csI < state.enemies.length; csI++) {
-              var csEnemy = state.enemies[csI];
-              if (Math.hypot(csEnemy.x - p.x, csEnemy.z - p.z) <= 16.0) {
-                csEnemy.counterShockStunTimer = Math.max(csEnemy.counterShockStunTimer || 0, 3.0);
-                csEnemy.stunTimer = Math.max(csEnemy.stunTimer || 0, 3.0);
-                csEnemy.vx = 0;
-                csEnemy.vz = 0;
-                csEnemy.hitFlash = 0.22;
-                shocked++;
+              if (p.energy < 15) {
+                showBanner("NEED 15 ENERGY", 0.9);
+                return;
               }
+              var roomRelX = p.x - p.roomX;
+              var roomRelZ = p.z - p.roomZ;
+              var roomProjection = roomRelX * dir.x + roomRelZ * dir.z;
+              var roomLimit = Math.max(0, p.roomRadius - 1.0);
+              var roomDiscriminant = Math.max(
+                0,
+                roomProjection * roomProjection + roomLimit * roomLimit -
+                  roomRelX * roomRelX - roomRelZ * roomRelZ
+              );
+              var roomDashDistance = Math.min(
+                10,
+                Math.max(0, -roomProjection + Math.sqrt(roomDiscriminant) - 0.15)
+              );
+              if (roomDashDistance < 0.8) {
+                showBanner("ROOM EDGE — CANNOT DASH", 0.9);
+                return;
+              }
+              p.energy -= 15;
+              p.gammaKnifeDirX = dir.x;
+              p.gammaKnifeDirZ = dir.z;
+              p.gammaKnifeStartX = p.x;
+              p.gammaKnifeStartZ = p.z;
+              p.gammaKnifeDistance = roomDashDistance;
+              p.gammaKnifeDistanceRemaining = roomDashDistance;
+              p.gammaKnifeDuration = roomDashDistance / 34;
+              p.gammaKnifeTimer = p.gammaKnifeDuration;
+              p.gammaKnifeTrailAccum = 0;
+              p.gammaKnifeHitSet = {};
+              p.attackAnimTimer = p.gammaKnifeDuration;
+              p.vx = 0;
+              p.vz = 0;
+              SoundFX.slash();
+              showBanner("GAMMA KNIFE!", 1.0);
+            } else {
+              if (p.energy < 15) {
+                showBanner("NEED 15 ENERGY", 0.9);
+                return;
+              }
+              p.energy -= 15;
+              p.cd.s3 = 4.0;
+              p.attackAnimTimer = 0.22;
+              SoundFX.shambles();
+              // A one-second EMP flash erupts from Law with a wide 16-unit shockwave.
+              spawnEffect(p.x, 0.18, p.z, 0x00eaff, 16.0, 1.0);
+              spawnEffect(p.x, 0.22, p.z, 0xffee00, 13.5, 0.92);
+              spawnCounterShockLightning(p.x, p.y, p.z);
+              var shocked = 0;
+              for (var csI = 0; csI < state.enemies.length; csI++) {
+                var csEnemy = state.enemies[csI];
+                if (Math.hypot(csEnemy.x - p.x, csEnemy.z - p.z) <= 16.0) {
+                  csEnemy.counterShockStunTimer = Math.max(csEnemy.counterShockStunTimer || 0, 3.0);
+                  csEnemy.stunTimer = Math.max(csEnemy.stunTimer || 0, 3.0);
+                  csEnemy.vx = 0;
+                  csEnemy.vz = 0;
+                  csEnemy.hitFlash = 0.22;
+                  shocked++;
+                }
+              }
+              showBanner(shocked ? "COUNTER SHOCK — EMP!" : "COUNTER SHOCK!", 1.0);
             }
-            showBanner(shocked ? "COUNTER SHOCK — EMP!" : "COUNTER SHOCK!", 1.0);
           }
         } else {
           if (p.energy < 18) {
@@ -4305,6 +4420,11 @@
         p.roomActive = false;
         p.roomTimer = 0;
         p.roomExitTimer = 0;
+        p.gammaKnifeTimer = 0;
+        p.gammaKnifeDistance = 0;
+        p.gammaKnifeDistanceRemaining = 0;
+        p.gammaKnifeTrailAccum = 0;
+        p.gammaKnifeHitSet = {};
         p.radioKnifeActive = false;
         p.radioKnifeTimer = 0;
         p.radioKnifeTargets = [];
@@ -5326,33 +5446,90 @@
           p.energy = Math.min(p.maxEnergy, p.energy + 5.5 * dt);
         }
 
-        var move = getDesiredMoveVector();
-        var baseSpeed = p.awakened ? 14.5 : 11.5;
-        if (move.len > 0.05) {
-          var targetVx = move.x * baseSpeed * move.len;
-          var targetVz = move.z * baseSpeed * move.len;
-          var accel = 16;
-          p.vx += (targetVx - p.vx) * Math.min(1, accel * dt);
-          p.vz += (targetVz - p.vz) * Math.min(1, accel * dt);
-          if (p.attackAnimTimer <= 0) {
-            var targetYaw = Math.atan2(move.x, move.z);
-            var diff = targetYaw - p.yaw;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            p.yaw += diff * Math.min(1, 14 * dt);
-          }
-        } else {
-          var damp = Math.exp(-10 * dt);
-          p.vx *= damp;
-          p.vz *= damp;
-        }
-
         if (!p.grounded) {
           p.vy -= 32 * dt;
         }
-        p.x += p.vx * dt;
+        if (p.gammaKnifeTimer > 0) {
+          var gammaStep = Math.min(34 * dt, p.gammaKnifeDistanceRemaining);
+          p.x += p.gammaKnifeDirX * gammaStep;
+          p.z += p.gammaKnifeDirZ * gammaStep;
+          p.gammaKnifeDistanceRemaining = Math.max(0, p.gammaKnifeDistanceRemaining - gammaStep);
+          p.vx = 0;
+          p.vz = 0;
+          p.gammaKnifeTimer = Math.max(0, p.gammaKnifeTimer - dt);
+
+          p.gammaKnifeTrailAccum += dt;
+          if (p.gammaKnifeTrailAccum >= 0.045) {
+            p.gammaKnifeTrailAccum = 0;
+            spawnGammaKnifeStreak(
+              p.x - p.gammaKnifeDirX * 1.25,
+              p.y + 1.1,
+              p.z - p.gammaKnifeDirZ * 1.25,
+              Math.atan2(p.gammaKnifeDirX, p.gammaKnifeDirZ)
+            );
+          }
+
+          var gammaHitList = state.enemies.slice();
+          var gammaTravelled = p.gammaKnifeDistance - p.gammaKnifeDistanceRemaining;
+          for (var gammaI = 0; gammaI < gammaHitList.length; gammaI++) {
+            var gammaEnemy = gammaHitList[gammaI];
+            if (p.gammaKnifeHitSet[gammaEnemy.id]) continue;
+            var gammaRelX = gammaEnemy.x - p.gammaKnifeStartX;
+            var gammaRelZ = gammaEnemy.z - p.gammaKnifeStartZ;
+            var gammaAlong = gammaRelX * p.gammaKnifeDirX + gammaRelZ * p.gammaKnifeDirZ;
+            var gammaSide = Math.abs(gammaRelX * -p.gammaKnifeDirZ + gammaRelZ * p.gammaKnifeDirX);
+            var enemyInsideRoom = Math.hypot(
+              gammaEnemy.x - p.roomX,
+              gammaEnemy.z - p.roomZ
+            ) <= p.roomRadius + gammaEnemy.radius;
+            if (
+              enemyInsideRoom &&
+              gammaAlong >= -0.5 &&
+              gammaAlong <= gammaTravelled + 2.4 + gammaEnemy.radius &&
+              gammaSide <= 1.1 + gammaEnemy.radius
+            ) {
+              p.gammaKnifeHitSet[gammaEnemy.id] = true;
+              damageEnemiesInRadius(gammaEnemy.x, gammaEnemy.z, 0.01, 105, 5, 0);
+              gammaEnemy.counterShockStunTimer = Math.max(
+                gammaEnemy.counterShockStunTimer || 0,
+                1.6
+              );
+              gammaEnemy.stunTimer = Math.max(gammaEnemy.stunTimer || 0, 1.6);
+              spawnEffect(gammaEnemy.x, 0.55, gammaEnemy.z, 0x8ce99a, 2.4, 0.38);
+            }
+          }
+
+          if (p.gammaKnifeTimer <= 0 || p.gammaKnifeDistanceRemaining <= 0.001) {
+            p.gammaKnifeTimer = 0;
+            p.gammaKnifeDistanceRemaining = 0;
+            p.attackAnimTimer = 0;
+            p.cd.s3 = 5;
+          }
+        } else {
+          var move = getDesiredMoveVector();
+          var baseSpeed = p.awakened ? 14.5 : 11.5;
+          if (move.len > 0.05) {
+            var targetVx = move.x * baseSpeed * move.len;
+            var targetVz = move.z * baseSpeed * move.len;
+            var accel = 16;
+            p.vx += (targetVx - p.vx) * Math.min(1, accel * dt);
+            p.vz += (targetVz - p.vz) * Math.min(1, accel * dt);
+            if (p.attackAnimTimer <= 0) {
+              var targetYaw = Math.atan2(move.x, move.z);
+              var diff = targetYaw - p.yaw;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              p.yaw += diff * Math.min(1, 14 * dt);
+            }
+          } else {
+            var damp = Math.exp(-10 * dt);
+            p.vx *= damp;
+            p.vz *= damp;
+          }
+          p.x += p.vx * dt;
+          p.z += p.vz * dt;
+        }
         p.y += p.vy * dt;
-        p.z += p.vz * dt;
 
         if (p.y <= 0) {
           p.y = 0;
@@ -5581,7 +5758,9 @@
           fx.age += dt;
           var t = Math.min(1, fx.age / fx.duration);
           if (fx.mesh) {
-            if (fx.isBolt) {
+            if (fx.isGammaStreak) {
+              fx.mesh.scale.set(1, 1, 0.9 + t * 0.2);
+            } else if (fx.isBolt) {
               if (fx.isErraticPurple) {
                 var sp = fx.erraticSpeed || 24;
                 var sd = fx.erraticSeed || 0;
@@ -5672,7 +5851,17 @@
             lr.leftLeg.rotation.x = stride;
             lr.rightLeg.rotation.x = -stride;
             lr.rightArm.rotation.x = p.attackAnimTimer > 0 ? -1.45 : -stride * 0.5;
-            lr.leftArm.rotation.x = stride * 0.5;
+            lr.leftArm.rotation.x = p.gammaKnifeTimer > 0 ? -Math.PI * 0.5 : stride * 0.5;
+            lr.leftArm.rotation.z = p.gammaKnifeTimer > 0 ? Math.sin(state.clockTime * 28) * 0.08 : 0;
+            if (lr.gammaKnifeSpear) {
+              lr.gammaKnifeSpear.visible = p.gammaKnifeTimer > 0;
+              if (lr.gammaKnifeSpear.visible) {
+                var spearPulse = 1 + Math.sin(state.clockTime * 32) * 0.08;
+                lr.gammaKnifeSpear.scale.set(spearPulse, 1, spearPulse);
+              } else {
+                lr.gammaKnifeSpear.scale.set(1, 1, 1);
+              }
+            }
           } else if (p.char === "luffy" && state3D.luffyRig) {
             var fr = state3D.luffyRig;
             fr.leftLeg.rotation.x = stride;
