@@ -1350,6 +1350,9 @@
           m1PunchTimer: 0,
           m1PunchDuration: 0.28,
           m1PunchRight: true,
+          m1PunchDirX: 0,
+          m1PunchDirZ: 1,
+          m1PunchDamageDone: false,
           invulnTimer: 0,
           roomActive: false,
           roomTimer: 0,
@@ -3661,6 +3664,37 @@
         return hitCount;
       }
 
+      function damageEnemiesWithLuffyPunch(dir, damage, reach, halfWidth, knockback) {
+        var p = state.player;
+        var hitCount = 0;
+        for (var i = state.enemies.length - 1; i >= 0; i--) {
+          var e = state.enemies[i];
+          var dx = e.x - p.x;
+          var dz = e.z - p.z;
+          var forward = dx * dir.x + dz * dir.z;
+          var lateral = Math.abs(dx * dir.z - dz * dir.x);
+          if (forward < -0.3 || forward > reach + e.radius || lateral > halfWidth + e.radius) continue;
+          e.hp -= damage;
+          e.hitFlash = 0.16;
+          hitCount++;
+          e.vx += dir.x * knockback;
+          e.vz += dir.z * knockback;
+          if (e.hp <= 0) {
+            SoundFX.ko();
+            state.kills++;
+            spawnEffect(e.x, 0.25, e.z, 0xff922b, e.radius * 2.6, 0.4);
+            if (e.mesh && state3D.scene) state3D.scene.remove(e.mesh);
+            state.enemies.splice(i, 1);
+          }
+        }
+        if (hitCount > 0) {
+          SoundFX.hit();
+          state.screenShake = Math.min(0.65, state.screenShake + 0.14 * Math.min(3, hitCount));
+          if (!p.awakened) p.awakening = Math.min(100, p.awakening + 7 * Math.min(3, hitCount));
+        }
+        return hitCount;
+      }
+
       function performM1() {
         var p = state.player;
         if (p.cd.m1 > 0 || !state.inMatch || state.paused || state.ended) return;
@@ -3685,6 +3719,9 @@
             p.m1PunchDuration = p.awakened ? 0.2 : 0.28;
             p.m1PunchTimer = p.m1PunchDuration;
             p.m1PunchRight = rightSide;
+            p.m1PunchDirX = dir.x;
+            p.m1PunchDirZ = dir.z;
+            p.m1PunchDamageDone = false;
           }
           if (p.awakened) {
             p.stretchRightArm = 1.0;
@@ -3699,61 +3736,63 @@
             p.inflateLeftArm = rightSide ? 1.0 : 1.45;
           }
           var wbDmg = p.awakened ? 78 : 46;
-          var wbSpeed = p.awakened ? 78 : 68;
-          var sideOff = rightSide ? 0.55 : -0.55;
-          var spawnX = p.x + dir.x * 2.2 - dir.z * sideOff;
-          var spawnY = p.y + 1.45;
-          var spawnZ = p.z + dir.z * 2.2 + dir.x * sideOff;
-          var wbMesh = null;
-          if (state.threeReady && state3D.scene) {
-            var wbGrp = new THREE.Group();
-            var wOuterMat = new THREE.MeshBasicMaterial({
-              color: p.awakened ? 0xffffff : 0xd0ebff,
-              transparent: true,
-              opacity: 0.9
+          if (p.char !== "luffy") {
+            var wbSpeed = p.awakened ? 78 : 68;
+            var sideOff = rightSide ? 0.55 : -0.55;
+            var spawnX = p.x + dir.x * 2.2 - dir.z * sideOff;
+            var spawnY = p.y + 1.45;
+            var spawnZ = p.z + dir.z * 2.2 + dir.x * sideOff;
+            var wbMesh = null;
+            if (state.threeReady && state3D.scene) {
+              var wbGrp = new THREE.Group();
+              var wOuterMat = new THREE.MeshBasicMaterial({
+                color: p.awakened ? 0xffffff : 0xd0ebff,
+                transparent: true,
+                opacity: 0.9
+              });
+              var wCoreMat = new THREE.MeshBasicMaterial({
+                color: p.awakened ? 0x00eaff : 0xffffff,
+                transparent: true,
+                opacity: 0.98
+              });
+              var bulletCore = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 2.4), wCoreMat);
+              var ringGeo = new THREE.RingGeometry(0.45, 0.95, 18);
+              var ringMat = new THREE.MeshBasicMaterial({
+                color: p.awakened ? 0xffffff : 0x74c0fc,
+                transparent: true,
+                opacity: 0.85,
+                side: THREE.DoubleSide
+              });
+              var windRing = new THREE.Mesh(ringGeo, ringMat);
+              windRing.position.z = 0.7;
+              var trailA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.9), wOuterMat);
+              trailA.position.set(0.45, 0.12, -0.3);
+              var trailB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.9), wOuterMat);
+              trailB.position.set(-0.45, -0.12, -0.3);
+              wbGrp.add(bulletCore, windRing, trailA, trailB);
+              wbGrp.position.set(spawnX, spawnY, spawnZ);
+              wbGrp.rotation.y = Math.atan2(dir.x, dir.z);
+              state3D.scene.add(wbGrp);
+              wbMesh = wbGrp;
+            }
+            if (state.windBullets.length > 16) {
+              var oldestWb = state.windBullets.shift();
+              if (oldestWb && oldestWb.mesh && state3D.scene) state3D.scene.remove(oldestWb.mesh);
+            }
+            state.windBullets.push({
+              x: spawnX,
+              y: spawnY,
+              z: spawnZ,
+              vx: dir.x * wbSpeed,
+              vz: dir.z * wbSpeed,
+              radius: p.awakened ? 2.2 : 1.7,
+              dmg: wbDmg,
+              knockback: p.awakened ? 34 : 26,
+              age: 0,
+              maxAge: 0.45,
+              mesh: wbMesh
             });
-            var wCoreMat = new THREE.MeshBasicMaterial({
-              color: p.awakened ? 0x00eaff : 0xffffff,
-              transparent: true,
-              opacity: 0.98
-            });
-            var bulletCore = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 2.4), wCoreMat);
-            var ringGeo = new THREE.RingGeometry(0.45, 0.95, 18);
-            var ringMat = new THREE.MeshBasicMaterial({
-              color: p.awakened ? 0xffffff : 0x74c0fc,
-              transparent: true,
-              opacity: 0.85,
-              side: THREE.DoubleSide
-            });
-            var windRing = new THREE.Mesh(ringGeo, ringMat);
-            windRing.position.z = 0.7;
-            var trailA = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.9), wOuterMat);
-            trailA.position.set(0.45, 0.12, -0.3);
-            var trailB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 2.9), wOuterMat);
-            trailB.position.set(-0.45, -0.12, -0.3);
-            wbGrp.add(bulletCore, windRing, trailA, trailB);
-            wbGrp.position.set(spawnX, spawnY, spawnZ);
-            wbGrp.rotation.y = Math.atan2(dir.x, dir.z);
-            state3D.scene.add(wbGrp);
-            wbMesh = wbGrp;
           }
-          if (state.windBullets.length > 16) {
-            var oldestWb = state.windBullets.shift();
-            if (oldestWb && oldestWb.mesh && state3D.scene) state3D.scene.remove(oldestWb.mesh);
-          }
-          state.windBullets.push({
-            x: spawnX,
-            y: spawnY,
-            z: spawnZ,
-            vx: dir.x * wbSpeed,
-            vz: dir.z * wbSpeed,
-            radius: p.awakened ? 2.2 : 1.7,
-            dmg: wbDmg,
-            knockback: p.awakened ? 34 : 26,
-            age: 0,
-            maxAge: 0.45,
-            mesh: wbMesh
-          });
         }
       }
 
@@ -4606,6 +4645,9 @@
         p.m1PunchTimer = 0;
         p.m1PunchDuration = 0.28;
         p.m1PunchRight = true;
+        p.m1PunchDirX = 0;
+        p.m1PunchDirZ = 1;
+        p.m1PunchDamageDone = false;
         p.tactStage = "idle";
         p.tactElapsed = 0;
         p.stretchRightArm = 1;
@@ -5156,7 +5198,20 @@
         if (p.cd.dash > 0) p.cd.dash = Math.max(0, p.cd.dash - dt);
 
         if (p.attackAnimTimer > 0) p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
-        if (p.m1PunchTimer > 0) p.m1PunchTimer = Math.max(0, p.m1PunchTimer - dt);
+        if (p.m1PunchTimer > 0) {
+          p.m1PunchTimer = Math.max(0, p.m1PunchTimer - dt);
+          var m1PunchProgress = 1 - p.m1PunchTimer / p.m1PunchDuration;
+          if (!p.m1PunchDamageDone && m1PunchProgress >= 0.38) {
+            p.m1PunchDamageDone = true;
+            damageEnemiesWithLuffyPunch(
+              { x: p.m1PunchDirX, z: p.m1PunchDirZ },
+              p.awakened ? 78 : 46,
+              5.5,
+              1.0,
+              p.awakened ? 34 : 26
+            );
+          }
+        }
         if (p.partyKickTimer > 0) p.partyKickTimer = Math.max(0, p.partyKickTimer - dt);
         if (p.kingsWillTimer > 0) {
           p.kingsWillTimer = Math.max(0, p.kingsWillTimer - dt);
@@ -6138,12 +6193,14 @@
               }
             } else if (p.m1PunchTimer > 0) {
               var punchProgress = 1 - p.m1PunchTimer / p.m1PunchDuration;
-              var punchStretch = 1 + 2.0 * Math.sin(Math.PI * punchProgress);
+              var punchStretch = 1 + 3.0 * Math.sin(Math.PI * punchProgress);
               if (p.m1PunchRight) {
                 rArmPitch = -Math.PI * 0.5;
+                lArmPitch = stride * 0.55;
                 rStretch = punchStretch;
               } else {
                 lArmPitch = -Math.PI * 0.5;
+                rArmPitch = -stride * 0.55;
                 lStretch = punchStretch;
               }
               fr.torsoGroup.rotation.y = p.m1PunchRight ? 0.12 : -0.12;
