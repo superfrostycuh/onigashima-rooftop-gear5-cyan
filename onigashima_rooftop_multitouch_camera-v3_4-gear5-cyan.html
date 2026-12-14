@@ -1702,32 +1702,86 @@
         leftArm.add(lMesh);
         var gammaKnifeSpear = new THREE.Group();
         gammaKnifeSpear.position.set(0, -1.02, 0.16);
-        var gammaSpearShaftMat = new THREE.MeshBasicMaterial({
-          color: 0x8ce99a,
+        var gammaSpearAuraMat = new THREE.MeshBasicMaterial({
+          color: 0x63e6be,
           transparent: true,
-          opacity: 0.96
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
         });
-        var gammaSpearTipMat = new THREE.MeshBasicMaterial({ color: 0xb2f2bb });
-        var gammaSpearShaft = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.055, 0.085, 2.25, 8),
-          gammaSpearShaftMat
+        var gammaSpearCoreMat = new THREE.MeshBasicMaterial({
+          color: 0xe6fcf5,
+          transparent: true,
+          opacity: 0.98,
+          blending: THREE.AdditiveBlending
+        });
+        var gammaSpearTipMat = new THREE.MeshBasicMaterial({
+          color: 0xd3f9d8,
+          blending: THREE.AdditiveBlending
+        });
+        var gammaSpearAura = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.3, 3.55, 8),
+          gammaSpearAuraMat
         );
-        gammaSpearShaft.position.y = -0.48;
+        gammaSpearAura.position.y = -0.78;
+        var gammaSpearCore = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.12, 3.35, 8),
+          gammaSpearCoreMat
+        );
+        gammaSpearCore.position.y = -0.78;
+        var gammaSpearShaft = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.045, 0.075, 3.2, 8),
+          new THREE.MeshBasicMaterial({ color: 0x8ce99a })
+        );
+        gammaSpearShaft.position.y = -0.78;
+        var gammaSpearTipAura = new THREE.Mesh(
+          new THREE.ConeGeometry(0.48, 1.3, 6),
+          gammaSpearAuraMat
+        );
+        gammaSpearTipAura.position.y = -2.78;
         var gammaSpearTip = new THREE.Mesh(
-          new THREE.ConeGeometry(0.19, 0.62, 6),
+          new THREE.ConeGeometry(0.34, 1.05, 6),
           gammaSpearTipMat
         );
-        gammaSpearTip.position.y = -1.88;
-        var gammaSpearGlow = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.11, 0.11, 1.65, 6),
-          new THREE.MeshBasicMaterial({
-            color: 0xd3f9d8,
-            transparent: true,
-            opacity: 0.62
-          })
+        gammaSpearTip.position.y = -2.72;
+        var gammaKnifeLightningArcs = [];
+        var gammaArcPaths = [
+          [[0.14, 0.15, 0.12], [0.34, -0.28, 0.16], [0.08, -0.72, 0.2], [0.31, -1.12, 0.14], [0.09, -1.58, 0.12], [0.29, -2.06, 0.08]],
+          [[-0.16, -0.02, -0.12], [-0.38, -0.46, -0.16], [-0.12, -0.9, -0.2], [-0.34, -1.34, -0.15], [-0.1, -1.82, -0.12], [-0.27, -2.28, -0.08]]
+        ];
+        for (var ga = 0; ga < gammaArcPaths.length; ga++) {
+          var arcPath = gammaArcPaths[ga];
+          for (var gp = 0; gp < arcPath.length - 1; gp++) {
+            var arcStart = new THREE.Vector3(arcPath[gp][0], arcPath[gp][1], arcPath[gp][2]);
+            var arcEnd = new THREE.Vector3(arcPath[gp + 1][0], arcPath[gp + 1][1], arcPath[gp + 1][2]);
+            var arcDelta = new THREE.Vector3().subVectors(arcEnd, arcStart);
+            var arcMaterial = new THREE.MeshBasicMaterial({
+              color: gp % 2 ? 0x8ce99a : 0xe6fcf5,
+              transparent: true,
+              opacity: 0.92,
+              blending: THREE.AdditiveBlending
+            });
+            var arcSegment = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.035, 0.035, arcDelta.length(), 5),
+              arcMaterial
+            );
+            arcSegment.position.copy(arcStart).add(arcEnd).multiplyScalar(0.5);
+            arcSegment.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 1, 0),
+              arcDelta.normalize()
+            );
+            gammaKnifeSpear.add(arcSegment);
+            gammaKnifeLightningArcs.push(arcMaterial);
+          }
+        }
+        gammaKnifeSpear.add(
+          gammaSpearAura,
+          gammaSpearCore,
+          gammaSpearShaft,
+          gammaSpearTipAura,
+          gammaSpearTip
         );
-        gammaSpearGlow.position.y = -0.53;
-        gammaKnifeSpear.add(gammaSpearShaft, gammaSpearTip, gammaSpearGlow);
+        gammaKnifeSpear.scale.set(1.45, 1.4, 1.45);
         gammaKnifeSpear.visible = false;
         leftArm.add(gammaKnifeSpear);
         root.add(leftArm);
@@ -1768,7 +1822,8 @@
           leftLeg: leftLeg,
           rightLeg: rightLeg,
           swordGroup: swordGroup,
-          gammaKnifeSpear: gammaKnifeSpear
+          gammaKnifeSpear: gammaKnifeSpear,
+          gammaKnifeLightningArcs: gammaKnifeLightningArcs
         };
       }
 
@@ -3337,9 +3392,10 @@
         if (!state.threeReady || !state3D.scene) return;
         var group = new THREE.Group();
         var streaks = [
-          { x: 0, y: 0, z: 0, length: 3.2, width: 0.11, color: 0xb2f2bb },
-          { x: -0.22, y: 0.16, z: -0.12, length: 2.35, width: 0.07, color: 0x8ce99a },
-          { x: 0.24, y: -0.12, z: 0.18, length: 2.0, width: 0.065, color: 0x63e6be }
+          { x: 0, y: 0, z: 0, length: 3.7, width: 0.13, color: 0xe6fcf5 },
+          { x: -0.22, y: 0.16, z: -0.12, length: 2.8, width: 0.09, color: 0x8ce99a },
+          { x: 0.24, y: -0.12, z: 0.18, length: 2.5, width: 0.085, color: 0x63e6be },
+          { x: 0, y: 0.27, z: 0.08, length: 2.2, width: 0.055, color: 0xb2f2bb }
         ];
         for (var i = 0; i < streaks.length; i++) {
           var streak = streaks[i];
@@ -3353,6 +3409,33 @@
           );
           mesh.position.set(streak.x, streak.y, streak.z);
           group.add(mesh);
+        }
+        var trailArcs = [
+          [[-0.42, 0.25, -1.5], [-0.12, 0.12, -0.72], [-0.46, -0.08, 0.02], [-0.12, 0.14, 0.76], [-0.4, 0.02, 1.45]],
+          [[0.38, -0.18, -1.25], [0.12, 0.04, -0.56], [0.43, 0.18, 0.16], [0.1, -0.04, 0.82], [0.36, 0.12, 1.38]]
+        ];
+        for (var ta = 0; ta < trailArcs.length; ta++) {
+          var trailPath = trailArcs[ta];
+          for (var tp = 0; tp < trailPath.length - 1; tp++) {
+            var trailStart = new THREE.Vector3(trailPath[tp][0], trailPath[tp][1], trailPath[tp][2]);
+            var trailEnd = new THREE.Vector3(trailPath[tp + 1][0], trailPath[tp + 1][1], trailPath[tp + 1][2]);
+            var trailDelta = new THREE.Vector3().subVectors(trailEnd, trailStart);
+            var trailSegment = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.028, 0.028, trailDelta.length(), 5),
+              new THREE.MeshBasicMaterial({
+                color: tp % 2 ? 0x8ce99a : 0xe6fcf5,
+                transparent: true,
+                opacity: 0.98,
+                blending: THREE.AdditiveBlending
+              })
+            );
+            trailSegment.position.copy(trailStart).add(trailEnd).multiplyScalar(0.5);
+            trailSegment.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 1, 0),
+              trailDelta.normalize()
+            );
+            group.add(trailSegment);
+          }
         }
         group.position.set(x, y, z);
         group.rotation.y = yaw;
@@ -5856,10 +5939,16 @@
             if (lr.gammaKnifeSpear) {
               lr.gammaKnifeSpear.visible = p.gammaKnifeTimer > 0;
               if (lr.gammaKnifeSpear.visible) {
-                var spearPulse = 1 + Math.sin(state.clockTime * 32) * 0.08;
-                lr.gammaKnifeSpear.scale.set(spearPulse, 1, spearPulse);
+                var spearPulse = 1 + Math.sin(state.clockTime * 32) * 0.11;
+                lr.gammaKnifeSpear.scale.set(1.45 * spearPulse, 1.4, 1.45 * spearPulse);
+                if (lr.gammaKnifeLightningArcs) {
+                  for (var arcI = 0; arcI < lr.gammaKnifeLightningArcs.length; arcI++) {
+                    lr.gammaKnifeLightningArcs[arcI].opacity =
+                      0.68 + Math.abs(Math.sin(state.clockTime * 42 + arcI)) * 0.3;
+                  }
+                }
               } else {
-                lr.gammaKnifeSpear.scale.set(1, 1, 1);
+                lr.gammaKnifeSpear.scale.set(1.45, 1.4, 1.45);
               }
             }
           } else if (p.char === "luffy" && state3D.luffyRig) {
