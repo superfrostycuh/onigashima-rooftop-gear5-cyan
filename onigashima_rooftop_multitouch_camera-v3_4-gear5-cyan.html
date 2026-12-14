@@ -1400,6 +1400,9 @@
           gammaKnifeTrailAccum: 0,
           gammaKnifeHitSet: {},
           nightwakeQMode: "Dark",
+          kurouzuTimer: 0,
+          kurouzuDamageAccum: 0,
+          kurouzuRadius: 18,
           tactStage: "idle",
           tactElapsed: 0,
           tactMinDuration: 2.0,
@@ -1593,14 +1596,14 @@
           dom.hudCharName.textContent = "BLACKBEARD";
           dom.lblM1.textContent = "Basic Strike";
           dom.lblDash.textContent = "Dash";
-          dom.lblS1.textContent = "Not Added";
+          dom.lblS1.textContent = p.nightwakeQMode === "Dark" ? "Kurouzu" : "Not Added";
           dom.lblS2.textContent = "Not Added";
           dom.lblS3.textContent = "Not Added";
           dom.lblQ.textContent = p.nightwakeQMode;
           dom.lblAw.textContent = "No Awakening";
 
           dom.tLblM1.textContent = "STRIKE";
-          dom.tLbl1.textContent = "—";
+          dom.tLbl1.textContent = p.nightwakeQMode === "Dark" ? "KUROUZU" : "—";
           dom.tLbl2.textContent = "—";
           dom.tLbl3.textContent = "—";
           dom.tLblQ.textContent = p.nightwakeQMode;
@@ -2932,6 +2935,48 @@
         leftArm.add(quakeOrb);
         root.add(leftArm);
 
+        var kurouzuVortex = new THREE.Group();
+        kurouzuVortex.position.set(1.92, 3.38, 0);
+        var kurouzuSwirlMat = new THREE.MeshBasicMaterial({
+          color: 0x100d15,
+          transparent: true,
+          opacity: 0.78,
+          depthWrite: false
+        });
+        for (var swirlIndex = 0; swirlIndex < 6; swirlIndex++) {
+          var swirlPoints = [];
+          for (var swirlStep = 0; swirlStep <= 24; swirlStep++) {
+            var swirlT = swirlStep / 24;
+            var swirlRadius = 3.1 * (1 - swirlT) + 0.04;
+            var swirlAngle = swirlT * Math.PI * 4 + (swirlIndex / 6) * Math.PI * 2;
+            swirlPoints.push(
+              new THREE.Vector3(
+                -1.92 * (1 - swirlT) + Math.cos(swirlAngle) * swirlRadius,
+                -2.95 * (1 - swirlT),
+                Math.sin(swirlAngle) * swirlRadius
+              )
+            );
+          }
+          var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
+          kurouzuVortex.add(
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.055, 5, false), kurouzuSwirlMat)
+          );
+        }
+        var kurouzuWindRing = new THREE.Mesh(
+          new THREE.TorusGeometry(2.7, 0.045, 5, 48),
+          new THREE.MeshBasicMaterial({
+            color: 0x211d27,
+            transparent: true,
+            opacity: 0.6,
+            depthWrite: false
+          })
+        );
+        kurouzuWindRing.position.set(-1.92, -3.1, 0);
+        kurouzuWindRing.rotation.x = Math.PI / 2;
+        kurouzuVortex.add(kurouzuWindRing);
+        kurouzuVortex.visible = false;
+        root.add(kurouzuVortex);
+
         var leftLeg = new THREE.Group();
         leftLeg.position.set(-0.34, 1.02, 0);
         var leftPants = createCapsuleGeometry(0.23, 0.98, 8);
@@ -2978,6 +3023,8 @@
           darkFireGroup: darkFireGroup,
           leftArm: leftArm,
           quakeOrb: quakeOrb,
+          kurouzuVortex: kurouzuVortex,
+          kurouzuWindRing: kurouzuWindRing,
           leftLeg: leftLeg,
           rightLeg: rightLeg
         };
@@ -4060,6 +4107,38 @@
         return hitCount;
       }
 
+      function updateKurouzu(dt) {
+        var p = state.player;
+        if (p.char !== "nightwake" || p.nightwakeQMode !== "Dark" || p.kurouzuTimer <= 0) return;
+
+        p.kurouzuTimer = Math.max(0, p.kurouzuTimer - dt);
+        p.kurouzuDamageAccum += dt;
+        if (p.kurouzuDamageAccum < 0.4) return;
+        p.kurouzuDamageAccum -= 0.4;
+
+        var hitCount = 0;
+        for (var i = state.enemies.length - 1; i >= 0; i--) {
+          var enemy = state.enemies[i];
+          if (Math.hypot(enemy.x - p.x, enemy.z - p.z) > p.kurouzuRadius + enemy.radius) continue;
+
+          enemy.hp -= 8;
+          enemy.hitFlash = 0.14;
+          hitCount++;
+          spawnEffect(enemy.x, 0.28, enemy.z, 0x15121a, enemy.radius * 1.8, 0.24);
+          if (enemy.hp <= 0) {
+            SoundFX.ko();
+            state.kills++;
+            spawnEffect(enemy.x, 0.25, enemy.z, 0x17141c, enemy.radius * 2.6, 0.4);
+            if (enemy.mesh && state3D.scene) state3D.scene.remove(enemy.mesh);
+            state.enemies.splice(i, 1);
+          }
+        }
+        if (hitCount > 0) {
+          SoundFX.hit();
+          if (!p.awakened) p.awakening = Math.min(100, p.awakening + hitCount);
+        }
+      }
+
       function performM1() {
         var p = state.player;
         if (p.cd.m1 > 0 || !state.inMatch || state.paused || state.ended) return;
@@ -4165,7 +4244,21 @@
         var p = state.player;
         if (p.cd.s1 > 0 || !state.inMatch || state.paused || state.ended) return;
         if (p.char === "nightwake") {
-          showBanner("SPECIAL MOVES NOT ADDED YET", 0.9);
+          if (p.nightwakeQMode !== "Dark") {
+            showBanner("SWITCH TO DARK FOR KUROUZU", 1.0);
+            return;
+          }
+          if (p.energy < 20) {
+            showBanner("NEED 20 ENERGY", 0.9);
+            return;
+          }
+          p.energy -= 20;
+          p.cd.s1 = 7.5;
+          p.kurouzuTimer = 3.2;
+          p.kurouzuDamageAccum = 0;
+          p.attackAnimTimer = p.kurouzuTimer;
+          SoundFX.slash();
+          showBanner("KUROUZU — DARK VORTEX", 1.1);
           return;
         }
         if (p.char === "law" && p.gammaKnifeTimer > 0) return;
@@ -4631,6 +4724,10 @@
         if (!state.inMatch || state.paused || state.ended) return;
         if (p.char === "nightwake") {
           p.nightwakeQMode = p.nightwakeQMode === "Dark" ? "Quake" : "Dark";
+          if (p.nightwakeQMode !== "Dark" && p.kurouzuTimer > 0) {
+            p.kurouzuTimer = 0;
+            p.attackAnimTimer = 0;
+          }
           return;
         }
 
@@ -5588,6 +5685,7 @@
         if (p.cd.s3 > 0) p.cd.s3 = Math.max(0, p.cd.s3 - dt);
         if (p.cd.tact > 0) p.cd.tact = Math.max(0, p.cd.tact - dt);
         if (p.cd.dash > 0) p.cd.dash = Math.max(0, p.cd.dash - dt);
+        updateKurouzu(dt);
 
         if (p.attackAnimTimer > 0) p.attackAnimTimer = Math.max(0, p.attackAnimTimer - dt);
         if (p.m1PunchTimer > 0) {
@@ -6213,12 +6311,23 @@
 
           if (e.isBoss) { e.stunTimer = 0; e.gatlingLocked = false; }
           var isStunned = !!e.radioKnifeLifted || (e.counterShockStunTimer > 0) || (!e.isBoss && ((e.stunTimer > 0) || (e.gatlingLocked && p.gatlingTimer > 0)));
+          var isKurouzuPulled =
+            p.char === "nightwake" &&
+            p.nightwakeQMode === "Dark" &&
+            p.kurouzuTimer > 0 &&
+            !e.radioKnifeLifted &&
+            dist <= p.kurouzuRadius + e.radius;
           if (e.gatlingLocked && p.gatlingTimer > 0) {
             e.vx *= 0.25;
             e.vz *= 0.25;
           }
-          var desiredVx = !isStunned && dist > e.radius + 1.4 ? dirX * e.speed : 0;
-          var desiredVz = !isStunned && dist > e.radius + 1.4 ? dirZ * e.speed : 0;
+          var pullStopDistance = e.radius + 1.25;
+          var desiredVx = isKurouzuPulled
+            ? (dist > pullStopDistance ? dirX * 12 : 0)
+            : (!isStunned && dist > e.radius + 1.4 ? dirX * e.speed : 0);
+          var desiredVz = isKurouzuPulled
+            ? (dist > pullStopDistance ? dirZ * 12 : 0)
+            : (!isStunned && dist > e.radius + 1.4 ? dirZ * e.speed : 0);
           e.vx += (desiredVx - e.vx) * Math.min(1, 7 * dt);
           e.vz += (desiredVz - e.vz) * Math.min(1, 7 * dt);
 
@@ -6713,6 +6822,11 @@
             nr.darkFireGroup.rotation.y = state.clockTime * 2.4;
             nr.darkFireGroup.scale.setScalar(0.92 + Math.sin(state.clockTime * 8) * 0.12);
             nr.quakeOrb.visible = !darkModeActive;
+            var kurouzuActive = darkModeActive && p.kurouzuTimer > 0;
+            nr.kurouzuVortex.visible = kurouzuActive;
+            nr.kurouzuVortex.rotation.y = state.clockTime * 2.2;
+            nr.kurouzuVortex.scale.setScalar(0.96 + Math.sin(state.clockTime * 6) * 0.04);
+            nr.kurouzuWindRing.rotation.y = -state.clockTime * 3.2;
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
               var smokePuff = nr.darkSmoke.children[smokeIndex];
               var smokePhase = (state.clockTime * 0.52 + smokeIndex / nr.darkSmoke.children.length) % 1;
@@ -6726,7 +6840,8 @@
             }
             nr.leftLeg.rotation.x = stride;
             nr.rightLeg.rotation.x = -stride;
-            nr.rightArm.rotation.x = p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
+            nr.rightArm.rotation.x = kurouzuActive ? -0.1 : p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
+            nr.rightArm.rotation.z = kurouzuActive ? 2.2 + Math.sin(state.clockTime * 8) * 0.035 : 0;
             nr.leftArm.rotation.x = p.attackAnimTimer > 0 ? -1.4 : stride * 0.45;
             nr.headGroup.rotation.x = p.attackAnimTimer > 0 ? -0.04 : 0;
             nr.cape.rotation.x = 0.12 + Math.sin(state.clockTime * 3.2) * 0.035;
