@@ -1399,6 +1399,7 @@
           gammaKnifeDistanceRemaining: 0,
           gammaKnifeTrailAccum: 0,
           gammaKnifeHitSet: {},
+          nightwakeQMode: "Dark",
           tactStage: "idle",
           tactElapsed: 0,
           tactMinDuration: 2.0,
@@ -1595,14 +1596,14 @@
           dom.lblS1.textContent = "Not Added";
           dom.lblS2.textContent = "Not Added";
           dom.lblS3.textContent = "Not Added";
-          dom.lblQ.textContent = "Not Added";
+          dom.lblQ.textContent = p.nightwakeQMode;
           dom.lblAw.textContent = "No Awakening";
 
           dom.tLblM1.textContent = "STRIKE";
           dom.tLbl1.textContent = "—";
           dom.tLbl2.textContent = "—";
           dom.tLbl3.textContent = "—";
-          dom.tLblQ.textContent = "—";
+          dom.tLblQ.textContent = p.nightwakeQMode;
           dom.tLblAw.textContent = "—";
         } else {
           dom.hudCharName.textContent = "MONKEY D. LUFFY";
@@ -4544,7 +4545,7 @@
         var p = state.player;
         if (!state.inMatch || state.paused || state.ended) return;
         if (p.char === "nightwake") {
-          showBanner("SPECIAL MOVES NOT ADDED YET", 0.9);
+          p.nightwakeQMode = p.nightwakeQMode === "Dark" ? "Quake" : "Dark";
           return;
         }
 
