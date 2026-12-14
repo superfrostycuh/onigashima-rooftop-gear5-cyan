@@ -2940,18 +2940,26 @@
         var kurouzuVortex = new THREE.Group();
         kurouzuVortex.position.set(0.82, 2.38, 1.35);
         var kurouzuSmokeOuterMat = new THREE.MeshBasicMaterial({
-          color: 0x211d27,
+          color: 0x000000,
           transparent: true,
-          opacity: 0.3,
+          opacity: 0.72,
           depthWrite: false
         });
         var kurouzuSmokeCoreMat = new THREE.MeshBasicMaterial({
-          color: 0x050408,
+          color: 0x000000,
           transparent: true,
-          opacity: 0.52,
+          opacity: 0.96,
           depthWrite: false
         });
         var kurouzuSmokeGeometry = new THREE.SphereGeometry(0.58, 9, 7);
+        var kurouzuAirflowMat = new THREE.MeshBasicMaterial({
+          color: 0x9299a3,
+          transparent: true,
+          opacity: 0.38,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        var kurouzuAirflowGeometry = new THREE.SphereGeometry(0.18, 7, 5);
         var kurouzuStrands = [];
         for (var swirlIndex = 0; swirlIndex < 4; swirlIndex++) {
           var swirlStrand = new THREE.Group();
@@ -2970,6 +2978,7 @@
           }
           var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
           var smokePuffs = [];
+          var airflowPuffs = [];
           for (var puffIndex = 0; puffIndex < 10; puffIndex++) {
             var smokePuff = new THREE.Group();
             var smokeOuter = new THREE.Mesh(kurouzuSmokeGeometry, kurouzuSmokeOuterMat);
@@ -2982,11 +2991,19 @@
             swirlStrand.add(smokePuff);
             smokePuffs.push(smokePuff);
           }
+          for (var airflowIndex = 0; airflowIndex < 6; airflowIndex++) {
+            var airflowPuff = new THREE.Mesh(kurouzuAirflowGeometry, kurouzuAirflowMat);
+            airflowPuff.userData.flowOffset = airflowIndex / 6 + swirlIndex * 0.13;
+            airflowPuff.userData.driftPhase = swirlIndex * 1.4 + airflowIndex * 1.1;
+            swirlStrand.add(airflowPuff);
+            airflowPuffs.push(airflowPuff);
+          }
           kurouzuVortex.add(swirlStrand);
           kurouzuStrands.push({
             group: swirlStrand,
             path: swirlPath,
             puffs: smokePuffs,
+            airflowPuffs: airflowPuffs,
             phase: swirlIndex * 1.7
           });
         }
@@ -6912,6 +6929,16 @@
                   billow * (0.82 + Math.cos(smokeDrift * 0.8) * 0.12),
                   billow * (1 + Math.sin(smokeDrift * 0.7) * 0.16)
                 );
+              }
+              for (var airflowIndex = 0; airflowIndex < strand.airflowPuffs.length; airflowIndex++) {
+                var airflowPuff = strand.airflowPuffs[airflowIndex];
+                var airflowFlow = (state.clockTime * 0.58 + airflowPuff.userData.flowOffset) % 1;
+                var airflowDrift = state.clockTime * 3.1 + airflowPuff.userData.driftPhase;
+                strand.path.getPoint(airflowFlow, airflowPuff.position);
+                airflowPuff.position.x += Math.sin(airflowDrift) * 0.34;
+                airflowPuff.position.y += Math.cos(airflowDrift * 0.8) * 0.28;
+                airflowPuff.position.z += 0.16;
+                airflowPuff.scale.setScalar(0.35 + (1 - airflowFlow) * 0.75);
               }
             }
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
