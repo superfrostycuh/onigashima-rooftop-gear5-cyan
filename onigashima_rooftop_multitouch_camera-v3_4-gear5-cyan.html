@@ -2970,7 +2970,7 @@
         var blackHoleGroundMat = new THREE.MeshBasicMaterial({
           color: 0x000000,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.52,
           side: THREE.DoubleSide,
           depthWrite: false
         });
@@ -3002,6 +3002,39 @@
         blackHoleInnerRing.rotation.x = -Math.PI / 2;
         blackHoleInnerRing.position.y = 0.075;
         blackHoleEffect.add(blackHoleInnerRing);
+        var blackHoleSpikeMat = new THREE.MeshBasicMaterial({
+          color: 0x05040a,
+          transparent: true,
+          opacity: 0.96,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        var blackHoleSpikeMeshes = [];
+        for (var blackHoleSpikeIndex = 0; blackHoleSpikeIndex < 26; blackHoleSpikeIndex++) {
+          var blackHoleSpikeAngle = (blackHoleSpikeIndex / 26) * Math.PI * 2;
+          var blackHoleSpikeHeight =
+            1.05 + (0.5 + Math.sin(blackHoleSpikeIndex * 2.37) * 0.5) * 2.25;
+          var blackHoleSpike = new THREE.Mesh(
+            new THREE.ConeGeometry(0.28 + (blackHoleSpikeIndex % 3) * 0.09, blackHoleSpikeHeight, 5),
+            blackHoleSpikeMat
+          );
+          var blackHoleSpikeRadius = 3.72 + (blackHoleSpikeIndex % 4) * 0.18;
+          var blackHoleSpikeLean = 0.18 + (blackHoleSpikeIndex % 3) * 0.07;
+          blackHoleSpike.position.set(
+            Math.cos(blackHoleSpikeAngle) * blackHoleSpikeRadius,
+            blackHoleSpikeHeight * 0.5,
+            Math.sin(blackHoleSpikeAngle) * blackHoleSpikeRadius
+          );
+          blackHoleSpike.rotation.set(
+            Math.sin(blackHoleSpikeAngle) * blackHoleSpikeLean,
+            0,
+            Math.cos(blackHoleSpikeAngle) * blackHoleSpikeLean
+          );
+          blackHoleSpike.userData.baseHeight = blackHoleSpikeHeight;
+          blackHoleSpike.userData.phase = blackHoleSpikeIndex * 0.62;
+          blackHoleEffect.add(blackHoleSpike);
+          blackHoleSpikeMeshes.push(blackHoleSpike);
+        }
         var blackHoleSmokePuffs = [];
         for (var blackHoleSmokeIndex = 0; blackHoleSmokeIndex < 20; blackHoleSmokeIndex++) {
           var blackHoleSmoke = new THREE.Group();
@@ -3124,6 +3157,7 @@
           kurouzuVortex: kurouzuVortex,
           kurouzuStrands: kurouzuStrands,
           blackHoleEffect: blackHoleEffect,
+          blackHoleSpikeMeshes: blackHoleSpikeMeshes,
           blackHoleSmokePuffs: blackHoleSmokePuffs,
           blackHoleAirPuffs: blackHoleAirPuffs,
           leftLeg: leftLeg,
@@ -7064,6 +7098,13 @@
             nr.blackHoleEffect.visible = blackHoleActive;
             nr.blackHoleEffect.rotation.y = -state.clockTime * 0.72;
             nr.blackHoleEffect.scale.setScalar(0.99 + Math.sin(state.clockTime * 7) * 0.025);
+            for (var blackHoleSpikeIndex = 0; blackHoleSpikeIndex < nr.blackHoleSpikeMeshes.length; blackHoleSpikeIndex++) {
+              var blackHoleSpike = nr.blackHoleSpikeMeshes[blackHoleSpikeIndex];
+              var blackHoleSpikePulse =
+                0.82 + Math.sin(state.clockTime * 5.2 + blackHoleSpike.userData.phase) * 0.18;
+              blackHoleSpike.scale.y = blackHoleSpikePulse;
+              blackHoleSpike.position.y = blackHoleSpike.userData.baseHeight * blackHoleSpikePulse * 0.5;
+            }
             for (var blackHoleSmokeIndex = 0; blackHoleSmokeIndex < nr.blackHoleSmokePuffs.length; blackHoleSmokeIndex++) {
               var blackHoleSmokePuff = nr.blackHoleSmokePuffs[blackHoleSmokeIndex];
               var blackHoleSmokeDrift = state.clockTime * 0.72 + blackHoleSmokePuff.userData.phase;
@@ -7327,6 +7368,25 @@
           ctx2d.arc(cx, cy, blackHolePxRadius, 0, Math.PI * 2);
           ctx2d.fill();
           ctx2d.stroke();
+          ctx2d.fillStyle = "rgba(3, 2, 7, 0.96)";
+          for (var blackHoleSpike = 0; blackHoleSpike < 24; blackHoleSpike++) {
+            var spikeAngle = (blackHoleSpike / 24) * Math.PI * 2 - state.clockTime * 0.72;
+            var spikeReach = blackHolePxRadius * (0.78 + (0.5 + Math.sin(blackHoleSpike * 2.37) * 0.5) * 0.18);
+            var spikeBase = blackHolePxRadius * 0.7;
+            var spikeHalfWidth = Math.PI / 48;
+            ctx2d.beginPath();
+            ctx2d.moveTo(
+              cx + Math.cos(spikeAngle - spikeHalfWidth) * spikeBase,
+              cy + Math.sin(spikeAngle - spikeHalfWidth) * spikeBase
+            );
+            ctx2d.lineTo(cx + Math.cos(spikeAngle) * spikeReach, cy + Math.sin(spikeAngle) * spikeReach);
+            ctx2d.lineTo(
+              cx + Math.cos(spikeAngle + spikeHalfWidth) * spikeBase,
+              cy + Math.sin(spikeAngle + spikeHalfWidth) * spikeBase
+            );
+            ctx2d.closePath();
+            ctx2d.fill();
+          }
           ctx2d.strokeStyle = "rgba(70, 65, 78, 0.65)";
           ctx2d.lineWidth = Math.max(1.5, scale * 0.14);
           for (var blackHoleSpiral = 0; blackHoleSpiral < 3; blackHoleSpiral++) {
