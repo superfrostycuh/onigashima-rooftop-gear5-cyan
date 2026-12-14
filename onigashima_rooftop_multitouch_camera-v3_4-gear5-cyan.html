@@ -1020,8 +1020,6 @@
               <path d="M53 38 Q70 28 87 38 L84 43 L56 43 Z" fill="#101114"/>
               <path d="M46 30 Q70 12 94 30 L88 37 L52 37 Z" fill="#111820" stroke="#080b10" stroke-width="2.5"/>
               <path d="M44 34 Q70 29 96 34 L105 40 Q70 46 35 40 Z" fill="#080b10" stroke="#080b10" stroke-width="2.5"/>
-              <rect x="57" y="31" width="27" height="4" fill="#4a8290"/>
-              <circle cx="70" cy="33" r="3" fill="#d4a24c" stroke="#332519" stroke-width="1"/>
             </svg>
           </div>
           <div class="char-name-plate">Blackbeard</div>
@@ -2678,10 +2676,10 @@
         var skinMat = new THREE.MeshStandardMaterial({ color: 0xc98e6b, roughness: 0.58 });
         var jacketMat = new THREE.MeshStandardMaterial({ color: 0xa52e32, roughness: 0.62 });
         var jacketTrimMat = new THREE.MeshStandardMaterial({ color: 0xd4a24c, metalness: 0.35, roughness: 0.42 });
-        var beltInsetMat = new THREE.MeshStandardMaterial({ color: 0x20262b, roughness: 0.66 });
+        var ribbonMat = new THREE.MeshStandardMaterial({ color: 0xb3861d, roughness: 0.68 });
         var pantsMat = new THREE.MeshStandardMaterial({ color: 0x34705a, roughness: 0.72 });
         var capeMat = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.8, side: THREE.DoubleSide });
-        var hatMat = new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.68 });
+        var hatMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.74 });
         var hairMat = new THREE.MeshStandardMaterial({ color: 0x101114, roughness: 0.8 });
         var bootMat = new THREE.MeshStandardMaterial({ color: 0x25231f, roughness: 0.72 });
         var trimLine = function (x, y, z, width, height, depth) {
@@ -2729,16 +2727,16 @@
         trimLine(-0.53, 1.98, 0.51, 0.07, 1.15, 0.07);
         trimLine(0.53, 1.98, 0.51, 0.07, 1.15, 0.07);
 
-        var belt = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.24, 0.92), bootMat);
-        belt.position.set(0, 1.12, 0);
-        addAnimeOutline(belt, 1.03);
-        root.add(belt);
-        var buckle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.12), jacketTrimMat);
-        buckle.position.set(0, 1.13, 0.53);
-        root.add(buckle);
-        var buckleInset = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.05), beltInsetMat);
-        buckleInset.position.set(0, 1.13, 0.61);
-        root.add(buckleInset);
+        var sash = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.34, 0.96), ribbonMat);
+        sash.position.set(0, 1.12, 0);
+        addAnimeOutline(sash, 1.03);
+        root.add(sash);
+        var sashTail = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.78, 0.18), ribbonMat);
+        sashTail.position.set(0.42, 0.82, 0.48);
+        sashTail.rotation.z = -0.35;
+        sashTail.rotation.x = 0.22;
+        addAnimeOutline(sashTail, 1.03);
+        root.add(sashTail);
 
         var headGroup = new THREE.Group();
         headGroup.position.y = 3.34;
@@ -2767,15 +2765,6 @@
         hatCrown.rotation.z = -0.08;
         addAnimeOutline(hatCrown, 1.04);
         headGroup.add(hatCrown);
-        var hatBand = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.12, 0.72), jacketTrimMat);
-        hatBand.position.set(0, 0.78, 0.02);
-        headGroup.add(hatBand);
-        var hatBadge = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.14, 0),
-          new THREE.MeshStandardMaterial({ color: 0x4a8290, metalness: 0.4, roughness: 0.42 })
-        );
-        hatBadge.position.set(0, 0.92, 0.49);
-        headGroup.add(hatBadge);
         root.add(headGroup);
 
         var rightArm = new THREE.Group();
