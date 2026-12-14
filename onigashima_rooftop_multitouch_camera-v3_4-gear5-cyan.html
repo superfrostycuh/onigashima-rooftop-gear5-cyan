@@ -2905,6 +2905,50 @@
         var leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.4), skinMat);
         leftHand.position.y = -1.36;
         leftArm.add(leftHand);
+        var quakeOrb = new THREE.Group();
+        quakeOrb.position.y = leftHand.position.y;
+        var quakeGlow = new THREE.Mesh(
+          new THREE.SphereGeometry(0.58, 12, 10),
+          new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.2,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        var quakeCore = new THREE.Mesh(
+          new THREE.SphereGeometry(0.34, 12, 10),
+          new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.78,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        quakeOrb.add(quakeGlow, quakeCore);
+        var quakeRingMat = new THREE.MeshBasicMaterial({
+          color: 0xf0fbff,
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        for (var quakeRingIndex = 0; quakeRingIndex < 3; quakeRingIndex++) {
+          var quakeRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.48 + quakeRingIndex * 0.08, 0.025, 6, 24),
+            quakeRingMat
+          );
+          quakeRing.rotation.set(
+            quakeRingIndex * 0.74,
+            quakeRingIndex * 0.96,
+            quakeRingIndex * 0.58
+          );
+          quakeOrb.add(quakeRing);
+        }
+        quakeOrb.visible = false;
+        leftArm.add(quakeOrb);
         root.add(leftArm);
 
         var leftLeg = new THREE.Group();
@@ -2952,6 +2996,7 @@
           darkSmoke: darkSmoke,
           darkFireGroup: darkFireGroup,
           leftArm: leftArm,
+          quakeOrb: quakeOrb,
           leftLeg: leftLeg,
           rightLeg: rightLeg
         };
@@ -6686,6 +6731,13 @@
             nr.darkFireGroup.visible = darkModeActive;
             nr.darkFireGroup.rotation.y = state.clockTime * 2.4;
             nr.darkFireGroup.scale.setScalar(0.92 + Math.sin(state.clockTime * 8) * 0.12);
+            nr.quakeOrb.visible = !darkModeActive;
+            nr.quakeOrb.scale.setScalar(0.95 + Math.sin(state.clockTime * 7) * 0.1);
+            nr.quakeOrb.rotation.set(
+              state.clockTime * 0.7,
+              state.clockTime * 1.1,
+              state.clockTime * 0.55
+            );
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
               var smokePuff = nr.darkSmoke.children[smokeIndex];
               var smokePhase = (state.clockTime * 0.52 + smokeIndex / nr.darkSmoke.children.length) % 1;
