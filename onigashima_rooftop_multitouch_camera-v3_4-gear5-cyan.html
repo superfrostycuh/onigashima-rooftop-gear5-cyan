@@ -4483,8 +4483,9 @@
           spawnEffect(p.x, 0.3, p.z, 0x55c8ff, 4.0, 0.28);
           showBanner("ROOM STEP — TELEPORT", 0.75);
         } else {
-          p.vx = dir.x * 26;
-          p.vz = dir.z * 26;
+          var dashSpeed = p.char === "law" ? 26 : 30;
+          p.vx = dir.x * dashSpeed;
+          p.vz = dir.z * dashSpeed;
           SoundFX.shambles();
           spawnEffect(p.x, 0.3, p.z, 0xffe066, 2.8, 0.22);
         }
@@ -4493,7 +4494,7 @@
       function performJump() {
         var p = state.player;
         if (!state.inMatch || state.paused || state.ended) return;
-        var maxJumps = p.char === "sanji" ? 2 : 2;
+        var maxJumps = p.char === "luffy" && p.awakened ? 3 : 2;
         if (p.grounded || p.jumpsUsed < maxJumps) {
           var isDoubleJump = !p.grounded && p.jumpsUsed >= 1;
           p.vy = p.char === "sanji" && isDoubleJump ? 15.0 : (p.char === "luffy" && p.awakened ? 15.8 : 13.5);
@@ -5655,7 +5656,7 @@
               gammaSide <= 1.1 + gammaEnemy.radius
             ) {
               p.gammaKnifeHitSet[gammaEnemy.id] = true;
-              damageEnemiesInRadius(gammaEnemy.x, gammaEnemy.z, 0.01, 105, 5, 0);
+              damageEnemiesInRadius(gammaEnemy.x, gammaEnemy.z, 0.01, 210, 5, 0);
               gammaEnemy.counterShockStunTimer = Math.max(
                 gammaEnemy.counterShockStunTimer || 0,
                 1.6
