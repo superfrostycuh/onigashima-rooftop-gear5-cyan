@@ -1017,6 +1017,7 @@
               <path d="M45 115 L65 115 L61 136 L42 136 Z M75 115 L95 115 L99 136 L80 136 Z" fill="#34705a" stroke="#173c32" stroke-width="2"/>
               <rect x="39" y="108" width="62" height="8" rx="3" fill="#72502c" stroke="#31251b" stroke-width="2"/>
               <path d="M56 70 Q70 81 84 70" fill="none" stroke="#005965" stroke-width="1.6"/>
+              <path d="M53 69 Q70 87 87 69" fill="none" stroke="#7029a3" stroke-width="1.6"/>
               <ellipse cx="70" cy="48" rx="17" ry="19" fill="#d9a77f" stroke="#3b2314" stroke-width="2.5"/>
               <path d="M53 38 Q70 28 87 38 L84 43 L56 43 Z" fill="#101114"/>
               <path d="M46 30 Q70 12 94 30 L88 37 L52 37 Z" fill="#111820" stroke="#080b10" stroke-width="2.5"/>
@@ -2679,6 +2680,7 @@
         var jacketTrimMat = new THREE.MeshStandardMaterial({ color: 0xd4a24c, metalness: 0.35, roughness: 0.42 });
         var ribbonMat = new THREE.MeshStandardMaterial({ color: 0xb3861d, roughness: 0.68 });
         var cyanChainMat = new THREE.LineBasicMaterial({ color: 0x005965 });
+        var purpleChainMat = new THREE.LineBasicMaterial({ color: 0x7029a3 });
         var pantsMat = new THREE.MeshStandardMaterial({ color: 0x34705a, roughness: 0.72 });
         var capeMat = new THREE.MeshStandardMaterial({ color: 0x111820, roughness: 0.8, side: THREE.DoubleSide });
         var hatMat = new THREE.MeshStandardMaterial({ color: 0x050608, roughness: 0.74 });
@@ -2752,6 +2754,18 @@
           cyanChainMat
         );
         root.add(cyanChain);
+        var purpleChainPoints = [];
+        for (var purpleChainIndex = 0; purpleChainIndex <= 12; purpleChainIndex++) {
+          var purpleChainT = purpleChainIndex / 6 - 1;
+          purpleChainPoints.push(
+            new THREE.Vector3(purpleChainT * 0.64, 2.37 + Math.abs(purpleChainT) * 0.34, 0.451)
+          );
+        }
+        var purpleChain = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(purpleChainPoints),
+          purpleChainMat
+        );
+        root.add(purpleChain);
 
         var headGroup = new THREE.Group();
         headGroup.position.y = 3.34;
