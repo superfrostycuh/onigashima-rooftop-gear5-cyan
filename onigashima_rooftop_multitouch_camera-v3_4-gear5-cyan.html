@@ -2912,7 +2912,7 @@
           new THREE.MeshBasicMaterial({
             color: 0xffffff,
             transparent: true,
-            opacity: 0.2,
+            opacity: 0.08,
             blending: THREE.AdditiveBlending,
             depthWrite: false
           })
@@ -2922,16 +2922,27 @@
           new THREE.MeshBasicMaterial({
             color: 0xffffff,
             transparent: true,
-            opacity: 0.78,
+            opacity: 0.2,
             blending: THREE.AdditiveBlending,
             depthWrite: false
           })
         );
-        quakeOrb.add(quakeGlow, quakeCore);
+        var quakeLattice = new THREE.Mesh(
+          new THREE.SphereGeometry(0.52, 12, 8),
+          new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.32,
+            wireframe: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        quakeOrb.add(quakeGlow, quakeLattice, quakeCore);
         var quakeRingMat = new THREE.MeshBasicMaterial({
-          color: 0xf0fbff,
+          color: 0xffffff,
           transparent: true,
-          opacity: 0.9,
+          opacity: 0.72,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
