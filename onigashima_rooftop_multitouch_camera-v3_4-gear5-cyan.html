@@ -1408,7 +1408,7 @@
           kurouzuDirZ: 1,
           blackHoleTimer: 0,
           blackHoleDamageAccum: 0,
-          blackHoleRadius: 8,
+          blackHoleRadius: 10,
           tactStage: "idle",
           tactElapsed: 0,
           tactMinDuration: 2.0,
@@ -2966,14 +2966,14 @@
         var kurouzuAirflowGeometry = new THREE.SphereGeometry(0.18, 7, 5);
         var kurouzuVortexRadius = 10.5;
         var kurouzuPuffsPerStrand = 28;
-        var blackHoleVisualRadius = 8;
+        var blackHoleVisualRadius = 10;
         var blackHoleEffect = new THREE.Group();
         var blackHoleGroundMat = new THREE.MeshBasicMaterial({
           color: 0x000000,
           side: THREE.DoubleSide
         });
         var blackHoleRingMat = new THREE.MeshBasicMaterial({
-          color: 0x030207,
+          color: 0x000000,
           transparent: true,
           opacity: 0.8,
           side: THREE.DoubleSide,
@@ -3001,11 +3001,9 @@
         blackHoleInnerRing.position.y = 0.075;
         blackHoleEffect.add(blackHoleInnerRing);
         var blackHoleSpikeMat = new THREE.MeshBasicMaterial({
-          color: 0x05040a,
-          transparent: true,
-          opacity: 0.96,
+          color: 0x000000,
           side: THREE.DoubleSide,
-          depthWrite: false
+          depthWrite: true
         });
         var blackHoleSpikeMeshes = [];
         for (var blackHoleSpikeIndex = 0; blackHoleSpikeIndex < 32; blackHoleSpikeIndex++) {
@@ -3046,9 +3044,15 @@
           blackHoleEffect.add(blackHoleSmoke);
           blackHoleSmokePuffs.push(blackHoleSmoke);
         }
+        var blackHoleAirflowMat = new THREE.MeshBasicMaterial({
+          color: 0x070609,
+          transparent: true,
+          opacity: 0.92,
+          depthWrite: false
+        });
         var blackHoleAirPuffs = [];
         for (var blackHoleAirIndex = 0; blackHoleAirIndex < 18; blackHoleAirIndex++) {
-          var blackHoleAirPuff = new THREE.Mesh(kurouzuAirflowGeometry, kurouzuAirflowMat);
+          var blackHoleAirPuff = new THREE.Mesh(kurouzuAirflowGeometry, blackHoleAirflowMat);
           blackHoleAirPuff.userData.phase = blackHoleAirIndex / 18;
           blackHoleAirPuff.userData.angle = blackHoleAirIndex * 1.37;
           blackHoleEffect.add(blackHoleAirPuff);
@@ -4308,7 +4312,7 @@
 
           enemy.stunTimer = Math.max(enemy.stunTimer || 0, 0.65);
           if (!applyDamage) continue;
-          enemy.hp -= 4;
+          enemy.hp -= 50;
           enemy.hitFlash = 0.14;
           hitCount++;
           spawnEffect(enemy.x, 0.22, enemy.z, 0x08070b, enemy.radius * 1.35, 0.2);
@@ -7094,6 +7098,8 @@
             nr.kurouzuVortex.rotation.z = state.clockTime * 0.8;
             nr.kurouzuVortex.scale.setScalar(0.96 + Math.sin(state.clockTime * 6) * 0.04);
             nr.blackHoleEffect.visible = blackHoleActive;
+            nr.root.rotation.x = blackHoleActive ? 0.42 : 0;
+            nr.blackHoleEffect.rotation.x = blackHoleActive ? -0.42 : 0;
             if (blackHoleActive) {
               nr.blackHoleEffect.rotation.y = -state.clockTime * 0.72;
               nr.blackHoleEffect.scale.setScalar(0.99 + Math.sin(state.clockTime * 7) * 0.025);
@@ -7196,12 +7202,15 @@
             }
             nr.leftLeg.rotation.x = stride;
             nr.rightLeg.rotation.x = -stride;
+            nr.leftLeg.rotation.z = blackHoleActive ? 0.48 : 0;
+            nr.rightLeg.rotation.z = blackHoleActive ? -0.48 : 0;
             nr.rightArm.position.y = blackHoleActive ? 1.48 : 2.58;
             nr.rightArm.rotation.x = kurouzuActive ? -2.2 : blackHoleActive ? 0.12 : p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
             nr.rightArm.rotation.z = kurouzuActive ? 0.06 + Math.sin(state.clockTime * 8) * 0.025 : 0;
+            nr.leftArm.position.y = blackHoleActive ? 2.05 : 2.58;
             nr.leftArm.rotation.x = kurouzuActive || blackHoleActive ? 0 : p.attackAnimTimer > 0 ? -1.4 : stride * 0.45;
-            nr.headGroup.rotation.x = p.attackAnimTimer > 0 ? -0.04 : 0;
-            nr.cape.rotation.x = 0.12 + Math.sin(state.clockTime * 3.2) * 0.035;
+            nr.headGroup.rotation.x = blackHoleActive ? 0.28 : p.attackAnimTimer > 0 ? -0.04 : 0;
+            nr.cape.rotation.x = blackHoleActive ? 0.36 : 0.12 + Math.sin(state.clockTime * 3.2) * 0.035;
             nr.cape.rotation.z = Math.sin(state.clockTime * 2.4) * 0.025;
           } else if (p.char === "sanji" && state3D.sanjiRig) {
             var sr = state3D.sanjiRig;
@@ -7362,6 +7371,21 @@
         ctx2d.fill();
         ctx2d.stroke();
 
+        ctx2d.strokeStyle = "rgba(255, 130, 50, 0.25)";
+        ctx2d.lineWidth = 1;
+        for (var g = -3; g <= 3; g++) {
+          var step = (halfSide * 2) / 6;
+          ctx2d.beginPath();
+          ctx2d.moveTo(cx - halfSide, cy + g * step);
+          ctx2d.lineTo(cx + halfSide, cy + g * step);
+          ctx2d.stroke();
+
+          ctx2d.beginPath();
+          ctx2d.moveTo(cx + g * step, cy - halfSide);
+          ctx2d.lineTo(cx + g * step, cy + halfSide);
+          ctx2d.stroke();
+        }
+
         if (p.char === "nightwake" && p.nightwakeQMode === "Dark" && p.blackHoleTimer > 0) {
           var blackHolePxRadius = p.blackHoleRadius * scale;
           ctx2d.fillStyle = "#000000";
@@ -7408,21 +7432,6 @@
             }
             ctx2d.stroke();
           }
-        }
-
-        ctx2d.strokeStyle = "rgba(255, 130, 50, 0.25)";
-        ctx2d.lineWidth = 1;
-        for (var g = -3; g <= 3; g++) {
-          var step = (halfSide * 2) / 6;
-          ctx2d.beginPath();
-          ctx2d.moveTo(cx - halfSide, cy + g * step);
-          ctx2d.lineTo(cx + halfSide, cy + g * step);
-          ctx2d.stroke();
-
-          ctx2d.beginPath();
-          ctx2d.moveTo(cx + g * step, cy - halfSide);
-          ctx2d.lineTo(cx + g * step, cy + halfSide);
-          ctx2d.stroke();
         }
 
         if (p.roomActive) {
