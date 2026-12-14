@@ -2007,6 +2007,16 @@
         addAnimeOutline(lHakiFist, 1.06);
         leftArm.add(lHakiFist);
 
+        var gatlingExtraFists = [];
+        for (var gfI = 0; gfI < 6; gfI++) {
+          var extraFist = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), hakiMat);
+          extraFist.scale.set(1.15, 0.9, 1.15);
+          addAnimeOutline(extraFist, 1.08);
+          extraFist.visible = false;
+          root.add(extraFist);
+          gatlingExtraFists.push(extraFist);
+        }
+
         var redHawkFireGroup = new THREE.Group();
         redHawkFireGroup.position.set(0, -0.55, 0);
         var hawkOuterFireMat = new THREE.MeshBasicMaterial({
@@ -2137,6 +2147,7 @@
           kingsWillAuraGroup: kingsWillAuraGroup,
           lLightningHand: lLightningHand,
           lightningBolt: lightningGroup,
+          gatlingExtraFists: gatlingExtraFists,
           mats: {
             skinMat: skinMat,
             vestMat: vestMat,
@@ -3598,29 +3609,45 @@
 
       function beginLuffyHeldSkill(which) {
         var p = state.player;
-        if (p.char !== "luffy" || p.awakened || !state.inMatch || state.paused || state.ended) return false;
+        if (p.char !== "luffy" || !state.inMatch || state.paused || state.ended) return false;
         if (which === 2) {
+          if (p.awakened) return false;
           if (p.cd.s2 > 0 || p.energy < 18) return false;
           p.redHawkCharging = true; p.redHawkChargeTime = 0; p.redHawkChargeReady = false;
         } else if (which === 3) {
           if (p.cd.s3 > 0 || p.energy < 18) return false;
-          p.gatlingCharging = true; p.gatlingHoldTime = 0; p.gatlingHoldReady = false;
+          p.energy -= 18;
+          p.gatlingCharging = true;
+          p.gatlingHoldTime = 0;
+          p.gatlingHoldReady = false;
+          p.gatlingHoldDuration = 6;
+          p.gatlingTimer = 6;
+          p.gatlingTickAccum = 0;
+          p.attackAnimTimer = 6;
+          p.cd.s3 = 0;
+          SoundFX.slash();
+          showBanner(p.awakened ? "GOMU GOMU NO DAWN GATLING!" : "GUM-GUM HAKI GATLING!", 1.25);
         }
         return true;
       }
 
       function releaseLuffyHeldSkill(which) {
         var p = state.player;
-        if (p.char !== "luffy" || p.awakened) return false;
+        if (p.char !== "luffy") return false;
         if (which === 2 && p.redHawkCharging) {
+          if (p.awakened) return false;
           p.redHawkCharging = false; p.redHawkChargeReady = true;
           p.redHawkChargePower = Math.min(4, p.redHawkChargeTime);
           performSkill2(); return true;
         }
         if (which === 3 && p.gatlingCharging) {
-          p.gatlingCharging = false; p.gatlingHoldReady = true;
-          p.gatlingHoldDuration = p.gatlingHoldTime >= 0.25 ? 6 : 3;
-          performSkill3(); return true;
+          p.gatlingCharging = false;
+          p.gatlingTimer = 0;
+          p.gatlingHoldReady = false;
+          p.gatlingTickAccum = 0;
+          p.attackAnimTimer = 0;
+          p.cd.s3 = 5;
+          return true;
         }
         return false;
       }
@@ -3813,19 +3840,25 @@
             return;
           }
           p.energy -= 18;
-          p.cd.s3 = 2.6;
-          p.gatlingTimer = p.gatlingHoldReady ? (p.gatlingHoldDuration || 3) : 3;
+          p.cd.s3 = 0;
+          p.gatlingCharging = true;
+          p.gatlingHoldTime = 0;
           p.gatlingHoldReady = false;
+          p.gatlingHoldDuration = 6;
+          p.gatlingTimer = 6;
           p.gatlingTickAccum = 0;
           p.attackAnimTimer = p.gatlingTimer;
           SoundFX.slash();
           var gtx = p.x + dir.x * 4.4;
           var gtz = p.z + dir.z * 4.4;
           spawnGatlingWindImpact(gtx, 1.35, gtz, p.yaw, p.awakened);
-          damageEnemiesInRadius(gtx, gtz, 7.2, p.awakened ? 34 : 22, 2, 2);
           for (var gStunI = 0; gStunI < state.enemies.length; gStunI++) {
             var gEn = state.enemies[gStunI];
-            if (!gEn.isBoss && Math.hypot(gEn.x - gtx, gEn.z - gtz) <= 7.2 + gEn.radius) {
+            var gDx = gEn.x - p.x;
+            var gDz = gEn.z - p.z;
+            var gForward = gDx * dir.x + gDz * dir.z;
+            if (!gEn.isBoss && gForward > 0 && Math.hypot(gDx, gDz) <= 7.2 + gEn.radius) {
+              damageEnemiesInRadius(gEn.x, gEn.z, 0.1, p.awakened ? 34 : 22, 2, 2);
               gEn.stunTimer = Math.max(gEn.stunTimer || 0, p.gatlingTimer + 0.08);
               gEn.gatlingLocked = true;
             }
@@ -5110,6 +5143,12 @@
         }
         if (p.gatlingTimer > 0) {
           p.gatlingTimer = Math.max(0, p.gatlingTimer - dt);
+          if (p.gatlingTimer <= 0) {
+            p.gatlingTimer = 0;
+            p.gatlingCharging = false;
+            p.cd.s3 = 5;
+            p.attackAnimTimer = 0;
+          }
           p.gatlingTickAccum += dt;
           while (p.gatlingTickAccum >= 0.065) {
             p.gatlingTickAccum -= 0.065;
@@ -5122,11 +5161,16 @@
             SoundFX.slash();
             spawnGatlingWindImpact(px, py, pz, p.yaw, p.awakened);
             spawnGatlingWindImpact(px - gDir.z * 1.0, py + 0.18, pz + gDir.x * 1.0, p.yaw, p.awakened);
+            spawnGatlingWindImpact(px + gDir.z * 1.25, py - 0.08, pz - gDir.x * 1.25, p.yaw, p.awakened);
+            spawnGatlingWindImpact(px - gDir.z * 1.8, py + 0.38, pz + gDir.x * 1.8, p.yaw, p.awakened);
             spawnEffect(px, py, pz, p.awakened ? 0xffffff : 0x120f1a, 4.6, 0.16);
-            damageEnemiesInRadius(px, pz, 7.2, p.awakened ? 34 : 17, 1.5, 1.5);
             for (var gtI = 0; gtI < state.enemies.length; gtI++) {
               var gtE = state.enemies[gtI];
-              if (!gtE.isBoss && Math.hypot(gtE.x - px, gtE.z - pz) <= 7.2 + gtE.radius) {
+              var gtDx = gtE.x - p.x;
+              var gtDz = gtE.z - p.z;
+              var gtForward = gtDx * gDir.x + gtDz * gDir.z;
+              if (gtForward > 0 && Math.hypot(gtDx, gtDz) <= 7.2 + gtE.radius) {
+                damageEnemiesInRadius(gtE.x, gtE.z, 0.1, p.awakened ? 34 : 17, 1.5, 1.5);
                 gtE.stunTimer = Math.max(gtE.stunTimer || 0, p.gatlingTimer + 0.08);
                 gtE.gatlingLocked = true;
               }
@@ -5652,6 +5696,11 @@
             fr.leftArm.position.set(-0.82, 2.55, 0);
             fr.rightArm.rotation.z = 0;
             fr.leftArm.rotation.z = 0;
+            if (fr.gatlingExtraFists && p.gatlingTimer <= 0) {
+              for (var gfHideI = 0; gfHideI < fr.gatlingExtraFists.length; gfHideI++) {
+                fr.gatlingExtraFists[gfHideI].visible = false;
+              }
+            }
 
             if (p.elephantTimer > 0) {
               var elProg = 1 - Math.min(1, p.elephantTimer / 0.62);
@@ -5673,6 +5722,19 @@
               lInflate = 1.25;
               fr.rightArm.position.set(0.75 + Math.sin(rapidPhase * 1.4) * 0.28, 2.42 + Math.cos(rapidPhase * 1.2) * 0.28, 0.25);
               fr.leftArm.position.set(-0.75 + Math.cos(rapidPhase * 1.4) * 0.28, 2.42 + Math.sin(rapidPhase * 1.2) * 0.28, 0.25);
+              if (fr.gatlingExtraFists) {
+                for (var gfI = 0; gfI < fr.gatlingExtraFists.length; gfI++) {
+                  var extraFist = fr.gatlingExtraFists[gfI];
+                  var fistAngle = rapidPhase * 0.9 + gfI * Math.PI / 3;
+                  extraFist.visible = true;
+                  extraFist.position.set(
+                    Math.cos(fistAngle) * (1.55 + (gfI % 2) * 0.45),
+                    2.15 + Math.sin(fistAngle * 1.37) * 1.05,
+                    0.45 + (gfI % 3) * 0.24
+                  );
+                  extraFist.scale.set(1.15 + rPulse * 0.55, 0.9 + lPulse * 0.55, 1.15);
+                }
+              }
               fr.torsoGroup.rotation.y = Math.sin(rapidPhase * 0.6) * 0.22;
             } else if (p.redHawkTimer > 0) {
               var rhProg = 1 - Math.min(1, p.redHawkTimer / (p.redHawkDuration || 0.68));
