@@ -2825,9 +2825,25 @@
         });
         rightForearm.position.y = -0.94;
         rightArm.add(rightForearm);
-        var rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), skinMat);
+        var rightHandMat = new THREE.MeshStandardMaterial({ color: 0xc98e6b, roughness: 0.58 });
+        var rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.32), rightHandMat);
         rightHand.position.y = -1.36;
         rightArm.add(rightHand);
+        var darkSmoke = new THREE.Group();
+        darkSmoke.position.y = rightHand.position.y;
+        rightArm.add(darkSmoke);
+        for (var smokeIndex = 0; smokeIndex < 5; smokeIndex++) {
+          var smokePuff = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 6, 5),
+            new THREE.MeshBasicMaterial({
+              color: 0x202027,
+              transparent: true,
+              opacity: 0.3,
+              depthWrite: false
+            })
+          );
+          darkSmoke.add(smokePuff);
+        }
         root.add(rightArm);
 
         var leftArm = new THREE.Group();
@@ -2892,6 +2908,8 @@
           headGroup: headGroup,
           cape: cape,
           rightArm: rightArm,
+          rightHand: rightHand,
+          darkSmoke: darkSmoke,
           leftArm: leftArm,
           leftLeg: leftLeg,
           rightLeg: rightLeg
@@ -6621,6 +6639,20 @@
             }
           } else if (p.char === "nightwake" && state3D.nightwakeRig) {
             var nr = state3D.nightwakeRig;
+            var darkModeActive = p.nightwakeQMode === "Dark";
+            nr.rightHand.material.color.setHex(darkModeActive ? 0x030305 : 0xc98e6b);
+            nr.darkSmoke.visible = darkModeActive;
+            for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
+              var smokePuff = nr.darkSmoke.children[smokeIndex];
+              var smokePhase = (state.clockTime * 0.65 + smokeIndex / nr.darkSmoke.children.length) % 1;
+              smokePuff.position.set(
+                Math.sin(state.clockTime * 2.4 + smokeIndex) * 0.12,
+                smokePhase * 0.72,
+                Math.cos(state.clockTime * 2.1 + smokeIndex) * 0.1
+              );
+              smokePuff.scale.setScalar(0.45 + smokePhase * 0.8);
+              smokePuff.material.opacity = 0.34 * (1 - smokePhase);
+            }
             nr.leftLeg.rotation.x = stride;
             nr.rightLeg.rotation.x = -stride;
             nr.rightArm.rotation.x = p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
