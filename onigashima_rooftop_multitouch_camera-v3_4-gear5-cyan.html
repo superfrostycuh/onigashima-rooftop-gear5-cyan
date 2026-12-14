@@ -1403,6 +1403,8 @@
           kurouzuTimer: 0,
           kurouzuDamageAccum: 0,
           kurouzuRadius: 18,
+          kurouzuDirX: 0,
+          kurouzuDirZ: 1,
           tactStage: "idle",
           tactElapsed: 0,
           tactMinDuration: 2.0,
@@ -2936,34 +2938,49 @@
         root.add(leftArm);
 
         var kurouzuVortex = new THREE.Group();
-        kurouzuVortex.position.set(1.92, 3.38, 0);
+        kurouzuVortex.position.set(0.82, 2.38, 1.35);
         var kurouzuSwirlMat = new THREE.MeshBasicMaterial({
-          color: 0x100d15,
+          color: 0x0b090f,
           transparent: true,
           opacity: 0.78,
           depthWrite: false
         });
-        for (var swirlIndex = 0; swirlIndex < 6; swirlIndex++) {
+        var kurouzuFlameMat = new THREE.MeshBasicMaterial({
+          color: 0x020203,
+          transparent: true,
+          opacity: 0.94,
+          depthWrite: false
+        });
+        for (var swirlIndex = 0; swirlIndex < 4; swirlIndex++) {
           var swirlPoints = [];
           for (var swirlStep = 0; swirlStep <= 24; swirlStep++) {
             var swirlT = swirlStep / 24;
-            var swirlRadius = 3.1 * (1 - swirlT) + 0.04;
-            var swirlAngle = swirlT * Math.PI * 4 + (swirlIndex / 6) * Math.PI * 2;
+            var swirlRadius = 5.2 * (1 - swirlT) + 0.04;
+            var swirlAngle = swirlT * Math.PI * 4 + (swirlIndex / 4) * Math.PI * 2;
             swirlPoints.push(
               new THREE.Vector3(
-                -1.92 * (1 - swirlT) + Math.cos(swirlAngle) * swirlRadius,
-                -2.95 * (1 - swirlT),
-                Math.sin(swirlAngle) * swirlRadius
+                Math.cos(swirlAngle) * swirlRadius,
+                Math.sin(swirlAngle) * swirlRadius * 0.52,
+                8.5 * (1 - swirlT)
               )
             );
           }
           var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
           kurouzuVortex.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.055, 5, false), kurouzuSwirlMat)
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.065, 5, false), kurouzuSwirlMat)
           );
+          [0.35, 0.68].forEach(function (flameT) {
+            var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.42, 5), kurouzuFlameMat);
+            flowFlame.position.copy(swirlPath.getPoint(flameT));
+            flowFlame.quaternion.setFromUnitVectors(
+              new THREE.Vector3(0, 1, 0),
+              swirlPath.getTangent(flameT).normalize()
+            );
+            kurouzuVortex.add(flowFlame);
+          });
         }
         var kurouzuWindRing = new THREE.Mesh(
-          new THREE.TorusGeometry(2.7, 0.045, 5, 48),
+          new THREE.TorusGeometry(5.2, 0.045, 5, 48),
           new THREE.MeshBasicMaterial({
             color: 0x211d27,
             transparent: true,
@@ -2971,8 +2988,7 @@
             depthWrite: false
           })
         );
-        kurouzuWindRing.position.set(-1.92, -3.1, 0);
-        kurouzuWindRing.rotation.x = Math.PI / 2;
+        kurouzuWindRing.position.z = 8.5;
         kurouzuVortex.add(kurouzuWindRing);
         kurouzuVortex.visible = false;
         root.add(kurouzuVortex);
@@ -4107,6 +4123,18 @@
         return hitCount;
       }
 
+      function isEnemyInKurouzuCone(enemy, p) {
+        var dx = enemy.x - p.x;
+        var dz = enemy.z - p.z;
+        var forward = dx * p.kurouzuDirX + dz * p.kurouzuDirZ;
+        var lateral = Math.abs(dx * p.kurouzuDirZ - dz * p.kurouzuDirX);
+        return (
+          forward > 0 &&
+          Math.hypot(dx, dz) <= p.kurouzuRadius + enemy.radius &&
+          lateral <= 2.1 + forward * 0.4
+        );
+      }
+
       function updateKurouzu(dt) {
         var p = state.player;
         if (p.char !== "nightwake" || p.nightwakeQMode !== "Dark" || p.kurouzuTimer <= 0) return;
@@ -4119,7 +4147,7 @@
         var hitCount = 0;
         for (var i = state.enemies.length - 1; i >= 0; i--) {
           var enemy = state.enemies[i];
-          if (Math.hypot(enemy.x - p.x, enemy.z - p.z) > p.kurouzuRadius + enemy.radius) continue;
+          if (!isEnemyInKurouzuCone(enemy, p)) continue;
 
           enemy.hp -= 8;
           enemy.hitFlash = 0.14;
@@ -4252,10 +4280,13 @@
             showBanner("NEED 20 ENERGY", 0.9);
             return;
           }
+          var kurouzuDir = getAimDirection();
           p.energy -= 20;
           p.cd.s1 = 7.5;
           p.kurouzuTimer = 3.2;
           p.kurouzuDamageAccum = 0;
+          p.kurouzuDirX = kurouzuDir.x;
+          p.kurouzuDirZ = kurouzuDir.z;
           p.attackAnimTimer = p.kurouzuTimer;
           SoundFX.slash();
           showBanner("KUROUZU — DARK VORTEX", 1.1);
@@ -6316,17 +6347,20 @@
             p.nightwakeQMode === "Dark" &&
             p.kurouzuTimer > 0 &&
             !e.radioKnifeLifted &&
-            dist <= p.kurouzuRadius + e.radius;
+            isEnemyInKurouzuCone(e, p);
           if (e.gatlingLocked && p.gatlingTimer > 0) {
             e.vx *= 0.25;
             e.vz *= 0.25;
           }
           var pullStopDistance = e.radius + 1.25;
+          var pullDx = p.x + p.kurouzuDirX * 1.35 - e.x;
+          var pullDz = p.z + p.kurouzuDirZ * 1.35 - e.z;
+          var pullDist = Math.hypot(pullDx, pullDz) || 0.001;
           var desiredVx = isKurouzuPulled
-            ? (dist > pullStopDistance ? dirX * 12 : 0)
+            ? (pullDist > pullStopDistance ? (pullDx / pullDist) * 4.8 : 0)
             : (!isStunned && dist > e.radius + 1.4 ? dirX * e.speed : 0);
           var desiredVz = isKurouzuPulled
-            ? (dist > pullStopDistance ? dirZ * 12 : 0)
+            ? (pullDist > pullStopDistance ? (pullDz / pullDist) * 4.8 : 0)
             : (!isStunned && dist > e.radius + 1.4 ? dirZ * e.speed : 0);
           e.vx += (desiredVx - e.vx) * Math.min(1, 7 * dt);
           e.vz += (desiredVz - e.vz) * Math.min(1, 7 * dt);
@@ -6816,17 +6850,19 @@
           } else if (p.char === "nightwake" && state3D.nightwakeRig) {
             var nr = state3D.nightwakeRig;
             var darkModeActive = p.nightwakeQMode === "Dark";
+            var kurouzuActive = darkModeActive && p.kurouzuTimer > 0;
             nr.rightHand.material.color.setHex(darkModeActive ? 0x030305 : 0xc98e6b);
             nr.darkSmoke.visible = darkModeActive;
             nr.darkFireGroup.visible = darkModeActive;
             nr.darkFireGroup.rotation.y = state.clockTime * 2.4;
-            nr.darkFireGroup.scale.setScalar(0.92 + Math.sin(state.clockTime * 8) * 0.12);
+            nr.darkFireGroup.scale.setScalar(
+              kurouzuActive ? 1.18 + Math.sin(state.clockTime * 8) * 0.16 : 0.92 + Math.sin(state.clockTime * 8) * 0.12
+            );
             nr.quakeOrb.visible = !darkModeActive;
-            var kurouzuActive = darkModeActive && p.kurouzuTimer > 0;
             nr.kurouzuVortex.visible = kurouzuActive;
-            nr.kurouzuVortex.rotation.y = state.clockTime * 2.2;
+            nr.kurouzuVortex.rotation.z = state.clockTime * 2.2;
             nr.kurouzuVortex.scale.setScalar(0.96 + Math.sin(state.clockTime * 6) * 0.04);
-            nr.kurouzuWindRing.rotation.y = -state.clockTime * 3.2;
+            nr.kurouzuWindRing.rotation.z = -state.clockTime * 3.2;
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
               var smokePuff = nr.darkSmoke.children[smokeIndex];
               var smokePhase = (state.clockTime * 0.52 + smokeIndex / nr.darkSmoke.children.length) % 1;
@@ -6840,8 +6876,8 @@
             }
             nr.leftLeg.rotation.x = stride;
             nr.rightLeg.rotation.x = -stride;
-            nr.rightArm.rotation.x = kurouzuActive ? -0.1 : p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
-            nr.rightArm.rotation.z = kurouzuActive ? 2.2 + Math.sin(state.clockTime * 8) * 0.035 : 0;
+            nr.rightArm.rotation.x = kurouzuActive ? -1.42 : p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
+            nr.rightArm.rotation.z = kurouzuActive ? 0.06 + Math.sin(state.clockTime * 8) * 0.025 : 0;
             nr.leftArm.rotation.x = p.attackAnimTimer > 0 ? -1.4 : stride * 0.45;
             nr.headGroup.rotation.x = p.attackAnimTimer > 0 ? -0.04 : 0;
             nr.cape.rotation.x = 0.12 + Math.sin(state.clockTime * 3.2) * 0.035;
