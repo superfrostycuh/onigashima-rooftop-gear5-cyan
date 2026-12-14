@@ -1027,7 +1027,7 @@
           <div class="char-name-plate">Blackbeard</div>
           <div class="bounty-amount">&#8383; 3,996,000,000</div>
           <div class="moveset-list">
-            <strong>M1:</strong> Basic strike &bull; <strong>Dash:</strong> Standard dash &bull; <strong>1:</strong> Kurouzu (Dark) &bull; <strong>Q:</strong> Dark / Quake
+            <strong>M1:</strong> Basic strike &bull; <strong>Dash:</strong> Standard dash &bull; <strong>Hold 1:</strong> Kurouzu (Dark, up to 6s; 4s cooldown) &bull; <strong>Q:</strong> Dark / Quake
           </div>
         </div>
 
@@ -1401,6 +1401,7 @@
           gammaKnifeHitSet: {},
           nightwakeQMode: "Dark",
           kurouzuTimer: 0,
+          kurouzuHeld: false,
           kurouzuDamageAccum: 0,
           kurouzuRadius: 18,
           kurouzuDirX: 0,
@@ -4155,9 +4156,15 @@
 
       function updateKurouzu(dt) {
         var p = state.player;
-        if (p.char !== "nightwake" || p.nightwakeQMode !== "Dark" || p.kurouzuTimer <= 0) return;
+        if (p.char !== "nightwake" || p.nightwakeQMode !== "Dark" || !p.kurouzuHeld || p.kurouzuTimer <= 0)
+          return;
 
         p.kurouzuTimer = Math.max(0, p.kurouzuTimer - dt);
+        if (p.kurouzuTimer <= 0) {
+          p.kurouzuHeld = false;
+          p.cd.s1 = 4;
+          return;
+        }
         p.kurouzuDamageAccum += dt;
         if (p.kurouzuDamageAccum < 0.5) return;
         p.kurouzuDamageAccum -= 0.5;
@@ -4184,6 +4191,15 @@
           SoundFX.hit();
           if (!p.awakened) p.awakening = Math.min(100, p.awakening + hitCount);
         }
+      }
+
+      function releaseKurouzu() {
+        var p = state.player;
+        if (!p.kurouzuHeld) return;
+        p.kurouzuHeld = false;
+        p.kurouzuTimer = 0;
+        p.attackAnimTimer = 0;
+        p.cd.s1 = 4;
       }
 
       function performM1() {
@@ -4295,14 +4311,16 @@
             showBanner("SWITCH TO DARK FOR KUROUZU", 1.0);
             return;
           }
+          if (p.kurouzuTimer > 0 || p.kurouzuHeld) return;
           if (p.energy < 20) {
             showBanner("NEED 20 ENERGY", 0.9);
             return;
           }
           var kurouzuDir = getAimDirection();
           p.energy -= 20;
-          p.cd.s1 = 7.5;
-          p.kurouzuTimer = 3.2;
+          p.cd.s1 = 0;
+          p.kurouzuTimer = 6;
+          p.kurouzuHeld = true;
           p.kurouzuDamageAccum = 0;
           p.kurouzuDirX = kurouzuDir.x;
           p.kurouzuDirZ = kurouzuDir.z;
@@ -4775,8 +4793,7 @@
         if (p.char === "nightwake") {
           p.nightwakeQMode = p.nightwakeQMode === "Dark" ? "Quake" : "Dark";
           if (p.nightwakeQMode !== "Dark" && p.kurouzuTimer > 0) {
-            p.kurouzuTimer = 0;
-            p.attackAnimTimer = 0;
+            releaseKurouzu();
           }
           return;
         }
@@ -5183,6 +5200,8 @@
         p.m1PunchDamageDone = false;
         p.tactStage = "idle";
         p.tactElapsed = 0;
+        p.kurouzuTimer = 0;
+        p.kurouzuHeld = false;
         p.stretchRightArm = 1;
         p.stretchLeftArm = 1;
         p.inflateRightArm = 1;
@@ -5349,9 +5368,12 @@
         if (code === "KeyA" || code === "ArrowLeft") state.input.left = false;
         if (code === "KeyD" || code === "ArrowRight") state.input.right = false;
         if (code === "KeyC") state.input.holdCharge = false;
+        if (code === "Digit1") releaseKurouzu();
         if (code === "Digit2") releaseLuffyHeldSkill(2);
         if (code === "Digit3") releaseLuffyHeldSkill(3);
       });
+
+      window.addEventListener("blur", releaseKurouzu);
 
       dom.canvas.addEventListener("pointerdown", function (e) {
         SoundFX.unlock();
@@ -5520,6 +5542,7 @@
           });
           var release = function () {
             btn.classList.remove("pressed");
+            if (act === "skill1") releaseKurouzu();
             if (act === "skill2") releaseLuffyHeldSkill(2);
             if (act === "skill3") releaseLuffyHeldSkill(3);
           };
@@ -5565,6 +5588,27 @@
             chip.addEventListener("pointerup", endCharge);
             chip.addEventListener("pointerleave", endCharge);
             chip.addEventListener("pointercancel", endCharge);
+          } else if (act === "skill1") {
+            chip.addEventListener("pointerdown", function (e) {
+              e.preventDefault();
+              e.stopPropagation();
+              SoundFX.unlock();
+              chip.classList.add("pressed");
+              performSkill1();
+            });
+            var endKurouzu = function () {
+              chip.classList.remove("pressed");
+              releaseKurouzu();
+            };
+            chip.addEventListener("pointerup", endKurouzu);
+            chip.addEventListener("pointerleave", endKurouzu);
+            chip.addEventListener("pointercancel", endKurouzu);
+            chip.addEventListener("click", function (e) {
+              if (e.detail !== 0) return;
+              e.stopPropagation();
+              SoundFX.unlock();
+              performSkill1();
+            });
           } else if (act === "skill2" || act === "skill3") {
             var heldSkill = act === "skill2" ? 2 : 3;
             chip.addEventListener("pointerdown", function (e) { e.preventDefault(); e.stopPropagation(); SoundFX.unlock(); chip.classList.add("pressed"); if (!beginLuffyHeldSkill(heldSkill)) { if (heldSkill === 2) performSkill2(); else performSkill3(); } });
