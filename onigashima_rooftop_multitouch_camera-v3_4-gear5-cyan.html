@@ -1403,7 +1403,7 @@
           kurouzuTimer: 0,
           kurouzuHeld: false,
           kurouzuDamageAccum: 0,
-          kurouzuRadius: 18,
+          kurouzuRadius: 22,
           kurouzuDirX: 0,
           kurouzuDirZ: 1,
           tactStage: "idle",
@@ -2961,20 +2961,21 @@
           depthWrite: false
         });
         var kurouzuAirflowGeometry = new THREE.SphereGeometry(0.18, 7, 5);
-        var kurouzuPuffsPerStrand = 24;
+        var kurouzuVortexRadius = 10.5;
+        var kurouzuPuffsPerStrand = 28;
         var kurouzuStrands = [];
         for (var swirlIndex = 0; swirlIndex < 4; swirlIndex++) {
           var swirlStrand = new THREE.Group();
           var swirlPoints = [];
           for (var swirlStep = 0; swirlStep <= 24; swirlStep++) {
             var swirlT = swirlStep / 24;
-            var swirlRadius = 8.5 * (1 - swirlT) + 0.04;
+            var swirlRadius = kurouzuVortexRadius * (1 - swirlT) + 0.04;
             var swirlAngle = swirlT * Math.PI * 4 + (swirlIndex / 4) * Math.PI * 2;
             swirlPoints.push(
               new THREE.Vector3(
                 Math.cos(swirlAngle) * swirlRadius,
                 Math.sin(swirlAngle) * swirlRadius * 0.56,
-                8.5 * (1 - swirlT)
+                kurouzuVortexRadius * (1 - swirlT)
               )
             );
           }
@@ -4150,7 +4151,7 @@
         return (
           forward > 0 &&
           Math.hypot(dx, dz) <= p.kurouzuRadius + enemy.radius &&
-          lateral <= 2.1 + forward * 0.4
+          lateral <= 2.5 + forward * 0.4
         );
       }
 
@@ -6999,9 +7000,9 @@
             }
             nr.leftLeg.rotation.x = stride;
             nr.rightLeg.rotation.x = -stride;
-            nr.rightArm.rotation.x = kurouzuActive ? -1.42 : p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
+            nr.rightArm.rotation.x = kurouzuActive ? -2.2 : p.attackAnimTimer > 0 ? -1.4 : -stride * 0.45;
             nr.rightArm.rotation.z = kurouzuActive ? 0.06 + Math.sin(state.clockTime * 8) * 0.025 : 0;
-            nr.leftArm.rotation.x = p.attackAnimTimer > 0 ? -1.4 : stride * 0.45;
+            nr.leftArm.rotation.x = kurouzuActive ? 0 : p.attackAnimTimer > 0 ? -1.4 : stride * 0.45;
             nr.headGroup.rotation.x = p.attackAnimTimer > 0 ? -0.04 : 0;
             nr.cape.rotation.x = 0.12 + Math.sin(state.clockTime * 3.2) * 0.035;
             nr.cape.rotation.z = Math.sin(state.clockTime * 2.4) * 0.025;
