@@ -2963,29 +2963,31 @@
           opacity: 0.48,
           depthWrite: false
         });
+        var kurouzuStrands = [];
         for (var swirlIndex = 0; swirlIndex < 4; swirlIndex++) {
+          var swirlStrand = new THREE.Group();
           var swirlPoints = [];
           for (var swirlStep = 0; swirlStep <= 24; swirlStep++) {
             var swirlT = swirlStep / 24;
-            var swirlRadius = 7.2 * (1 - swirlT) + 0.04;
+            var swirlRadius = 8.5 * (1 - swirlT) + 0.04;
             var swirlAngle = swirlT * Math.PI * 4 + (swirlIndex / 4) * Math.PI * 2;
             swirlPoints.push(
               new THREE.Vector3(
                 Math.cos(swirlAngle) * swirlRadius,
-                Math.sin(swirlAngle) * swirlRadius * 0.52,
+                Math.sin(swirlAngle) * swirlRadius * 0.56,
                 8.5 * (1 - swirlT)
               )
             );
           }
           var swirlPath = new THREE.CatmullRomCurve3(swirlPoints);
-          kurouzuVortex.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.14, 5, false), kurouzuSwirlEdgeMat)
+          swirlStrand.add(
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.22, 5, false), kurouzuSwirlEdgeMat)
           );
-          kurouzuVortex.add(
-            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.07, 5, false), kurouzuSwirlMat)
+          swirlStrand.add(
+            new THREE.Mesh(new THREE.TubeGeometry(swirlPath, 28, 0.11, 5, false), kurouzuSwirlMat)
           );
           [0.18, 0.42, 0.66, 0.9].forEach(function (flameT) {
-            var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.72, 5), kurouzuFlameMat);
+            var flowFlame = new THREE.Mesh(new THREE.ConeGeometry(0.27, 1.0, 5), kurouzuFlameMat);
             flowFlame.position.copy(swirlPath.getPoint(flameT));
             flowFlame.quaternion.setFromUnitVectors(
               new THREE.Vector3(0, 1, 0),
@@ -2993,15 +2995,17 @@
             );
             flowFlame.userData.kurouzuFlame = true;
             flowFlame.userData.flickerPhase = swirlIndex * 1.7 + flameT * 8;
-            kurouzuVortex.add(flowFlame);
-            var flameEdge = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.46, 5), kurouzuFlameEdgeMat);
+            swirlStrand.add(flowFlame);
+            var flameEdge = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.65, 5), kurouzuFlameEdgeMat);
             flameEdge.position.copy(flowFlame.position);
             flameEdge.quaternion.copy(flowFlame.quaternion);
-            kurouzuVortex.add(flameEdge);
+            swirlStrand.add(flameEdge);
           });
+          kurouzuVortex.add(swirlStrand);
+          kurouzuStrands.push({ group: swirlStrand, phase: swirlIndex * 1.7 });
         }
         var kurouzuWindRing = new THREE.Mesh(
-          new THREE.TorusGeometry(7.2, 0.045, 5, 48),
+          new THREE.TorusGeometry(8.5, 0.075, 5, 48),
           new THREE.MeshBasicMaterial({
             color: 0x211d27,
             transparent: true,
@@ -3061,6 +3065,7 @@
           leftArm: leftArm,
           quakeOrb: quakeOrb,
           kurouzuVortex: kurouzuVortex,
+          kurouzuStrands: kurouzuStrands,
           kurouzuWindRing: kurouzuWindRing,
           leftLeg: leftLeg,
           rightLeg: rightLeg
@@ -6894,15 +6899,34 @@
             );
             nr.quakeOrb.visible = !darkModeActive;
             nr.kurouzuVortex.visible = kurouzuActive;
-            nr.kurouzuVortex.rotation.z = state.clockTime * 2.2;
+            nr.kurouzuVortex.rotation.z = state.clockTime * 0.8;
             nr.kurouzuVortex.scale.setScalar(0.96 + Math.sin(state.clockTime * 6) * 0.04);
             nr.kurouzuWindRing.rotation.z = -state.clockTime * 3.2;
-            for (var flameIndex = 0; flameIndex < nr.kurouzuVortex.children.length; flameIndex++) {
-              var vortexPart = nr.kurouzuVortex.children[flameIndex];
-              if (vortexPart.userData.kurouzuFlame) {
-                var flameFlicker =
-                  0.7 + Math.abs(Math.sin(state.clockTime * 15 + vortexPart.userData.flickerPhase)) * 0.7;
-                vortexPart.scale.set(1, flameFlicker, 1);
+            for (var strandIndex = 0; strandIndex < nr.kurouzuStrands.length; strandIndex++) {
+              var strand = nr.kurouzuStrands[strandIndex];
+              var strandMotion = state.clockTime * (1.15 + strandIndex * 0.14) + strand.phase;
+              strand.group.rotation.set(
+                Math.sin(strandMotion * 0.83) * 0.22,
+                Math.cos(strandMotion * 0.7) * 0.18,
+                strandMotion
+              );
+              strand.group.position.set(
+                Math.sin(strandMotion * 0.75) * 0.22,
+                Math.cos(strandMotion * 0.9) * 0.18,
+                Math.sin(strandMotion * 0.55) * 0.2
+              );
+              strand.group.scale.set(
+                1 + Math.sin(strandMotion) * 0.09,
+                1 + Math.cos(strandMotion * 1.1) * 0.12,
+                1 + Math.sin(strandMotion * 0.7) * 0.08
+              );
+              for (var flameIndex = 0; flameIndex < strand.group.children.length; flameIndex++) {
+                var vortexPart = strand.group.children[flameIndex];
+                if (vortexPart.userData.kurouzuFlame) {
+                  var flameFlicker =
+                    0.65 + Math.abs(Math.sin(state.clockTime * 15 + vortexPart.userData.flickerPhase)) * 0.9;
+                  vortexPart.scale.set(1, flameFlicker, 1);
+                }
               }
             }
             for (var smokeIndex = 0; smokeIndex < nr.darkSmoke.children.length; smokeIndex++) {
