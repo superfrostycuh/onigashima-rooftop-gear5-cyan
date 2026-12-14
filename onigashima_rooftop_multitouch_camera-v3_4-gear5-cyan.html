@@ -2996,7 +2996,7 @@
               chestStrip.visible = false; sash.visible = false; head.visible = false;
               bandana.visible = false; bandanaKnot.visible = false; mask.visible = false;
               eyeL.visible = false; eyeR.visible = false; leftArm.visible = false; rightArm.visible = false;
-              var kaidoScale = 1.68;
+              var kaidoScale = 1.9;
               var kaidoSkinMat = new THREE.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.52 });
               var kaidoCoatMat = new THREE.MeshStandardMaterial({ color: 0x1b1528, roughness: 0.78 });
               var kaidoPantsMat = new THREE.MeshStandardMaterial({ color: 0x2b3a36, roughness: 0.75 });
@@ -3009,13 +3009,7 @@
               });
 
               var kTorso = new THREE.Mesh(
-                new THREE.CylinderGeometry(
-                  1.12 * kaidoScale,
-                  0.84 * kaidoScale,
-                  2.45 * kaidoScale,
-                  12,
-                  1
-                ),
+                new THREE.BoxGeometry(1.65 * kaidoScale, 1.95 * kaidoScale, 1.02 * kaidoScale),
                 kaidoSkinMat
               );
               kTorso.position.set(0, 1.85 * kaidoScale, 0);
@@ -3042,80 +3036,59 @@
               group.add(kSash);
 
               var kHead = new THREE.Mesh(
-                new THREE.SphereGeometry(0.58 * kaidoScale, 18, 14),
+                new THREE.BoxGeometry(1.04 * kaidoScale, 1.04 * kaidoScale, 1.04 * kaidoScale),
                 kaidoSkinMat
               );
-              kHead.scale.set(1.08, 1.02, 0.94);
               kHead.position.set(0, 3.22 * kaidoScale, 0.08 * kaidoScale);
               kHead.castShadow = true;
               addAnimeOutline(kHead, 1.05);
               group.add(kHead);
               var kaidoHairMat = new THREE.MeshStandardMaterial({ color: 0x17151c, roughness: 0.9 });
-              var kaidoEyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xfff3d6 });
               var kaidoEyeMat = new THREE.MeshBasicMaterial({ color: 0x171018 });
               var kHair = new THREE.Mesh(
-                new THREE.BoxGeometry(1.42 * kaidoScale, 0.48 * kaidoScale, 1.12 * kaidoScale),
+                new THREE.BoxGeometry(1.16 * kaidoScale, 0.46 * kaidoScale, 1.16 * kaidoScale),
                 kaidoHairMat
               );
-              kHair.position.set(0, 3.66 * kaidoScale, -0.08 * kaidoScale);
-              kHair.rotation.z = -0.06;
+              kHair.position.set(0, 3.64 * kaidoScale, -0.03 * kaidoScale);
               addAnimeOutline(kHair, 1.04);
               group.add(kHair);
+              var kBrow = new THREE.Mesh(
+                new THREE.BoxGeometry(0.82 * kaidoScale, 0.12 * kaidoScale, 0.12 * kaidoScale),
+                kaidoHairMat
+              );
+              kBrow.position.set(0, 3.36 * kaidoScale, 0.55 * kaidoScale);
+              group.add(kBrow);
               for (var eyeIdx = -1; eyeIdx <= 1; eyeIdx += 2) {
-                var kEyeWhite = new THREE.Mesh(
-                  new THREE.SphereGeometry(0.105 * kaidoScale, 10, 8),
-                  kaidoEyeWhiteMat
+                var kEye = new THREE.Mesh(
+                  new THREE.BoxGeometry(0.14 * kaidoScale, 0.1 * kaidoScale, 0.08 * kaidoScale),
+                  kaidoEyeMat
                 );
-                kEyeWhite.position.set(eyeIdx * 0.22 * kaidoScale, 3.18 * kaidoScale, 0.57 * kaidoScale);
-                group.add(kEyeWhite);
-                var kEye = new THREE.Mesh(new THREE.SphereGeometry(0.055 * kaidoScale, 8, 6), kaidoEyeMat);
-                kEye.position.set(eyeIdx * 0.22 * kaidoScale, 3.18 * kaidoScale, 0.66 * kaidoScale);
+                kEye.position.set(eyeIdx * 0.22 * kaidoScale, 3.18 * kaidoScale, 0.56 * kaidoScale);
                 group.add(kEye);
-                var kBrow = new THREE.Mesh(
-                  new THREE.BoxGeometry(0.36 * kaidoScale, 0.11 * kaidoScale, 0.12 * kaidoScale),
-                  kaidoHairMat
-                );
-                kBrow.position.set(eyeIdx * 0.22 * kaidoScale, 3.36 * kaidoScale, 0.56 * kaidoScale);
-                kBrow.rotation.z = eyeIdx * -0.18;
-                group.add(kBrow);
               }
-              var kNose = new THREE.Mesh(
-                new THREE.ConeGeometry(0.14 * kaidoScale, 0.25 * kaidoScale, 5),
-                kaidoSkinMat
-              );
-              kNose.position.set(0, 3.02 * kaidoScale, 0.59 * kaidoScale);
-              kNose.rotation.x = Math.PI / 2;
-              group.add(kNose);
-              var kMoustacheL = new THREE.Mesh(
-                new THREE.ConeGeometry(0.2 * kaidoScale, 0.86 * kaidoScale, 6),
+              var kMoustache = new THREE.Mesh(
+                new THREE.BoxGeometry(0.94 * kaidoScale, 0.2 * kaidoScale, 0.2 * kaidoScale),
                 kaidoHairMat
               );
-              kMoustacheL.position.set(-0.3 * kaidoScale, 2.94 * kaidoScale, 0.59 * kaidoScale);
-              kMoustacheL.rotation.z = Math.PI / 2;
-              group.add(kMoustacheL);
-              var kMoustacheR = new THREE.Mesh(
-                new THREE.ConeGeometry(0.2 * kaidoScale, 0.86 * kaidoScale, 6),
-                kaidoHairMat
-              );
-              kMoustacheR.position.set(0.3 * kaidoScale, 2.94 * kaidoScale, 0.59 * kaidoScale);
-              kMoustacheR.rotation.z = -Math.PI / 2;
-              group.add(kMoustacheR);
+              kMoustache.position.set(0, 2.92 * kaidoScale, 0.57 * kaidoScale);
+              addAnimeOutline(kMoustache, 1.03);
+              group.add(kMoustache);
 
               var kHornL = new THREE.Mesh(
-                new THREE.ConeGeometry(0.27 * kaidoScale, 1.75 * kaidoScale, 7),
+                new THREE.BoxGeometry(0.24 * kaidoScale, 1.35 * kaidoScale, 0.24 * kaidoScale),
                 kaidoHornMat
               );
-              kHornL.position.set(-0.8 * kaidoScale, 3.9 * kaidoScale, 0.16 * kaidoScale);
-              kHornL.rotation.z = 0.55;
+              kHornL.position.set(-0.78 * kaidoScale, 3.85 * kaidoScale, 0.18 * kaidoScale);
+              kHornL.rotation.z = 0.68;
               addAnimeOutline(kHornL, 1.08);
               group.add(kHornL);
 
               var kHornR = new THREE.Mesh(
-                new THREE.ConeGeometry(0.27 * kaidoScale, 1.75 * kaidoScale, 7),
+                new THREE.BoxGeometry(0.24 * kaidoScale, 1.35 * kaidoScale, 0.24 * kaidoScale),
                 kaidoHornMat
               );
-              kHornR.position.set(0.8 * kaidoScale, 3.9 * kaidoScale, 0.16 * kaidoScale);
-              kHornR.rotation.z = -0.55;
+              kHornR.position.set(0.78 * kaidoScale, 3.85 * kaidoScale, 0.18 * kaidoScale);
+              kHornR.rotation.z = -0.68;
               addAnimeOutline(kHornR, 1.08);
               group.add(kHornR);
 
